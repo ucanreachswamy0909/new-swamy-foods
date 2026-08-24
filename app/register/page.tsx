@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -21,35 +21,45 @@ export default function RegisterPage() {
     setLoading(true);
     setMessage("");
 
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
+    try {
+      const supabase = getSupabase();
+
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName,
+          },
         },
-      },
-    });
+      });
 
-    setLoading(false);
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
 
-    if (error) {
-      setMessage(error.message);
-      return;
+      setMessage("Account Created Successfully!");
+
+      setTimeout(() => {
+        router.push("/login");
+      }, 1500);
+    } catch (error) {
+      console.error("REGISTER ERROR =", error);
+
+      if (error instanceof Error) {
+        setMessage(error.message);
+      } else {
+        setMessage("Something went wrong. Please try again.");
+      }
+    } finally {
+      setLoading(false);
     }
-
-    setMessage("Account Created Successfully!");
-
-    setTimeout(() => {
-      router.push("/login");
-    }, 1500);
   }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-r from-green-900 to-yellow-700">
-
       <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8">
-
         <h1 className="text-3xl font-bold text-center text-green-800">
           SWAMY FOODS
         </h1>
@@ -59,7 +69,6 @@ export default function RegisterPage() {
         </p>
 
         <form onSubmit={handleRegister} className="mt-8 space-y-5">
-
           <input
             type="text"
             placeholder="Full Name"
@@ -91,11 +100,10 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-green-700 hover:bg-green-800 text-white py-3 rounded-lg"
+            className="w-full bg-green-700 hover:bg-green-800 text-white py-3 rounded-lg disabled:opacity-60"
           >
             {loading ? "Creating..." : "Create Account"}
           </button>
-
         </form>
 
         {message && (
@@ -110,9 +118,7 @@ export default function RegisterPage() {
             Login
           </Link>
         </p>
-
       </div>
-
     </div>
   );
 }

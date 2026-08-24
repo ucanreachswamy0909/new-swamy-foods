@@ -1,4 +1,16 @@
+"use client";
+
+import { useCart } from "@/hooks/useCart";
+import { useRouter } from "next/navigation";
+
 export default function Header() {
+  const { cartCount } = useCart();
+  const router = useRouter();
+
+  const handleCartClick = () => {
+    router.push("/cart");
+  };
+
   return (
     <>
       {/* Top Bar */}
@@ -40,32 +52,39 @@ export default function Header() {
           {/* Right Menu */}
           <div className="flex items-center gap-4">
 
-            <button className="border border-green-700 px-5 py-2 rounded-full hover:bg-green-700 hover:text-white transition">
+            <button
+              className="border border-green-700 px-5 py-2 rounded-full hover:bg-green-700 hover:text-white transition"
+            >
               Login
             </button>
 
-            <button className="border border-pink-500 px-5 py-2 rounded-full hover:bg-pink-500 hover:text-white transition">
+            <button
+              className="border border-pink-500 px-5 py-2 rounded-full hover:bg-pink-500 hover:text-white transition"
+            >
               ❤️ Wishlist
             </button>
 
-            <button className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-full">
-              🛒 Cart
+            {/* Cart */}
+            <button
+              onClick={handleCartClick}
+              className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-full font-semibold"
+            >
+              🛒 Cart ({cartCount})
             </button>
 
           </div>
-
         </div>
 
         {/* Navigation */}
         <nav className="bg-green-700 text-white">
           <div className="max-w-7xl mx-auto flex gap-8 px-4 py-3 font-semibold">
-            <a href="#">Home</a>
-            <a href="#">Shop</a>
-            <a href="#">Halwa</a>
-            <a href="#">Pickles</a>
-            <a href="#">Dry Fruits</a>
-            <a href="#">Gift Boxes</a>
-            <a href="#">Contact</a>
+            <a href="/">Home</a>
+            <a href="/">Shop</a>
+            <a href="/">Halwa</a>
+            <a href="/">Pickles</a>
+            <a href="/">Dry Fruits</a>
+            <a href="/">Gift Boxes</a>
+            <a href="/">Contact</a>
           </div>
         </nav>
 

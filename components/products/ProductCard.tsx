@@ -1,3 +1,7 @@
+"use client";
+
+import { useCart } from "@/hooks/useCart";
+
 type Product = {
   id: string;
   name: string;
@@ -6,7 +10,18 @@ type Product = {
   image_url: string | null;
 };
 
-export default function ProductCard({ product }: { product: Product }) {
+export default function ProductCard({
+  product,
+}: {
+  product: Product;
+}) {
+  const { addToCart } = useCart();
+
+  const handleAddToCart = () => {
+    addToCart(product);
+    console.log("ADDED TO CART =", product);
+  };
+
   return (
     <div className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-2xl transition">
 
@@ -30,7 +45,10 @@ export default function ProductCard({ product }: { product: Product }) {
           ₹{product.price}
         </p>
 
-        <button className="w-full mt-5 bg-green-700 hover:bg-green-800 text-white py-3 rounded-lg">
+        <button
+          onClick={handleAddToCart}
+          className="w-full mt-5 bg-green-700 hover:bg-green-800 text-white py-3 rounded-lg"
+        >
           Add To Cart
         </button>
 

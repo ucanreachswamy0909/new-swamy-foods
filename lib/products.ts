@@ -5,8 +5,8 @@ export async function getProducts() {
     .from("products")
     .select("*");
 
-  console.log("DATA =", data);
-  console.log("ERROR =", error);
+  console.log("PRODUCT DATA =", data);
+  console.log("PRODUCT ERROR =", error);
 
   return data ?? [];
 }
