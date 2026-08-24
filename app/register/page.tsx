@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getSupabase } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -11,114 +11,189 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
-  async function handleRegister(e: React.FormEvent) {
+  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setLoading(true);
     setMessage("");
+    setErrorMessage("");
 
-    try {
-      const supabase = getSupabase();
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim();
 
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: fullName,
-          },
-        },
-      });
-
-      if (error) {
-        setMessage(error.message);
-        return;
-      }
-
-      setMessage("Account Created Successfully!");
-
-      setTimeout(() => {
-        router.push("/login");
-      }, 1500);
-    } catch (error) {
-      console.error("REGISTER ERROR =", error);
-
-      if (error instanceof Error) {
-        setMessage(error.message);
-      } else {
-        setMessage("Something went wrong. Please try again.");
-      }
-    } finally {
+    if (cleanName.length < 2) {
       setLoading(false);
+      setErrorMessage("Please enter your full name.");
+      return;
     }
+
+    if (password.length < 6) {
+      setLoading(false);
+      setErrorMessage("Password must be at least 6 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setLoading(false);
+      setErrorMessage("Passwords do not match.");
+      return;
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: {
+          full_name: cleanName,
+        },
+      },
+    });
+
+    setLoading(false);
+
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+
+    if (data.user && !data.session) {
+      setMessage(
+        "Account created successfully. Please check your email and verify your account before login."
+      );
+
+      return;
+    }
+
+    setMessage("Account created successfully!");
+
+    setTimeout(() => {
+      router.push("/");
+      router.refresh();
+    }, 1000);
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-r from-green-900 to-yellow-700">
-      <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8">
-        <h1 className="text-3xl font-bold text-center text-green-800">
+    <main className="min-h-screen flex items-center justify-center bg-gradient-to-r from-green-900 to-yellow-700 px-4">
+      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
+
+        <h1 className="text-center text-3xl font-bold text-green-800">
           SWAMY FOODS
         </h1>
 
-        <p className="text-center text-gray-500 mt-2">
+        <p className="mt-2 text-center text-gray-500">
           Create your account
         </p>
 
-        <form onSubmit={handleRegister} className="mt-8 space-y-5">
-          <input
-            type="text"
-            placeholder="Full Name"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            className="w-full border rounded-lg px-4 py-3"
-            required
-          />
+        <form
+          onSubmit={handleRegister}
+          className="mt-8 space-y-5"
+        >
 
-          <input
-            type="email"
-            placeholder="Email Address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full border rounded-lg px-4 py-3"
-            required
-          />
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Full Name
+            </label>
 
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full border rounded-lg px-4 py-3"
-            required
-            minLength={6}
-          />
+            <input
+              type="text"
+              placeholder="Enter your full name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-200"
+              required
+              autoComplete="name"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Email Address
+            </label>
+
+            <input
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-200"
+              required
+              autoComplete="email"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Password
+            </label>
+
+            <input
+              type="password"
+              placeholder="Minimum 6 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-200"
+              required
+              minLength={6}
+              autoComplete="new-password"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Confirm Password
+            </label>
+
+            <input
+              type="password"
+              placeholder="Re-enter your password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-200"
+              required
+              minLength={6}
+              autoComplete="new-password"
+            />
+          </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-green-700 hover:bg-green-800 text-white py-3 rounded-lg disabled:opacity-60"
+            className="w-full rounded-lg bg-green-700 py-3 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Creating..." : "Create Account"}
+            {loading ? "Creating Account..." : "Create Account"}
           </button>
+
         </form>
 
-        {message && (
-          <p className="text-center mt-4 text-green-700 font-medium">
-            {message}
-          </p>
+        {errorMessage && (
+          <div className="mt-5 rounded-lg bg-red-50 p-3 text-center text-sm font-medium text-red-700">
+            {errorMessage}
+          </div>
         )}
 
-        <p className="text-center mt-6">
+        {message && (
+          <div className="mt-5 rounded-lg bg-green-50 p-3 text-center text-sm font-medium text-green-700">
+            {message}
+          </div>
+        )}
+
+        <p className="mt-6 text-center text-gray-600">
           Already have an account?{" "}
-          <Link href="/login" className="text-green-700 font-bold">
+          <Link
+            href="/login"
+            className="font-bold text-green-700 hover:text-green-900"
+          >
             Login
           </Link>
         </p>
+
       </div>
-    </div>
+    </main>
   );
 }
