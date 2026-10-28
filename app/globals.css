@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fffaf0;
+  --foreground: #2c160d;
+  --swamy-green: #0b2d20;
+  --swamy-gold: #f4bd45;
+  --swamy-cream: #fff3dc;
+  --swamy-border: #e8d5ae;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 90px;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img {
+  max-width: 100%;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.swamy-serif {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+/* Heritage hero: reveal more of the background image */
+.swamy-heritage-hero {
+  position: relative;
+  isolation: isolate;
+  background-color: #201006;
+  background-image: url("/halwa-heritage-hero.webp");
+  background-size: cover;
+  background-position: center 20%;
+}
+
+.swamy-hero-shade {
+  background: linear-gradient(
+    90deg,
+    rgba(17, 9, 3, 0.91) 0%,
+    rgba(27, 13, 5, 0.77) 34%,
+    rgba(28, 14, 5, 0.35) 67%,
+    rgba(18, 9, 3, 0.28) 100%
+  );
+}
+
+/* Category strip */
+.swamy-category-row {
+  scrollbar-width: thin;
+  scrollbar-color: #c48a27 #f7e8c8;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.swamy-category-row > a {
+  flex-shrink: 0;
+}
+
+/* Heritage story */
+.swamy-story {
+  position: relative;
+  background-color: #102b1c;
+  background-image:
+    linear-gradient(
+      110deg,
+      rgba(12, 35, 23, 0.94),
+      rgba(18, 45, 28, 0.84)
+    ),
+    url("/halwa-heritage-hero.webp");
+  background-size: cover;
+  background-position: center 35%;
+}
+
+/* Gift banner and final call-to-action */
+.swamy-final-cta {
+  background-color: #281006;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(28, 11, 4, 0.91),
+      rgba(55, 23, 7, 0.78)
+    ),
+    url("/halwa-gift-boxes.webp");
+  background-size: cover;
+  background-position: center;
+}
+
+/* Prevent horizontal overflow */
+.swamy-home {
+  width: 100%;
+  overflow-x: clip;
+}
+
+.swamy-home section,
+.swamy-home footer {
+  min-width: 0;
+}
+
+.swamy-home a:focus-visible,
+.swamy-home button:focus-visible {
+  outline: 3px solid #e9a82f;
+  outline-offset: 3px;
+}
+
+/* Responsive layout */
+@media (max-width: 640px) {
+  html {
+    scroll-padding-top: 70px;
+  }
+
+  .swamy-heritage-hero {
+    background-position: center 20%;
+  }
+
+  .swamy-hero-shade {
+    background: linear-gradient(
+      180deg,
+      rgba(20, 10, 4, 0.82) 0%,
+      rgba(24, 12, 5, 0.76) 58%,
+      rgba(20, 10, 4, 0.68) 100%
+    );
+  }
+
+  .swamy-story {
+    background-position: center 30%;
+  }
+
+  .swamy-final-cta {
+    background-position: center;
+  }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Home page product cards: readable colors in Dark Mode only.
+   Light Mode keeps the original Tailwind colors unchanged. */
+html.swamy-dark .swamy-home article.group.flex.flex-col {
+  background-color: #18211c !important;
+  border-color: #53665a !important;
+  color: #f9fafb !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col h2,
+html.swamy-dark .swamy-home article.group.flex.flex-col h2 a {
+  color: #fff7e6 !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col h2 a:hover {
+  color: #f4bd45 !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col p.whitespace-pre-line {
+  color: #e5e7eb !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col p.text-2xl {
+  color: #f4bd45 !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col button.mt-2,
+html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="text-emerald-800"] {
+  color: #6ee7b7 !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="border-emerald-800"] {
+  background-color: #10251c !important;
+  color: #a7f3d0 !important;
+  border-color: #34d399 !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="border-emerald-800"]:hover {
+  background-color: #173c2d !important;
+}
+
+html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="border-emerald-800"]:disabled {
+  background-color: #303a34 !important;
+  color: #a1a1aa !important;
+  border-color: #52525b !important;
+}

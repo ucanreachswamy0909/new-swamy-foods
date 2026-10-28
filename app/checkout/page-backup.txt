@@ -1,0 +1,449 @@
+
+"use client";
+
+import { useState } from "react";
+import Header from "@/components/layout/Header";
+import { useCart } from "@/hooks/useCart";
+import { supabase } from "@/lib/supabase";
+
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
+
+export default function CheckoutPage() {
+  const { cart, cartTotal, clearCart } = useCart();
+  const [loading, setLoading] = useState(false);
+
+  const handlePlaceOrder = async (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+
+    // IMPORTANT: Read the form synchronously, before any await.
+    const formElement = e.currentTarget;
+    const formData = new FormData(formElement);
+
+    try {
+      if (cart.length === 0) {
+        alert("Your cart is empty.");
+        return;
+      }
+
+      const customerName = String(
+        formData.get("customer_name") || ""
+      ).trim();
+
+      const customerMobile = String(
+        formData.get("customer_mobile") || ""
+      ).trim();
+
+      const address = String(
+        formData.get("address") || ""
+      ).trim();
+
+      const city = String(
+        formData.get("city") || ""
+      ).trim();
+
+      const state = String(
+        formData.get("state") || ""
+      ).trim();
+
+      const pincode = String(
+        formData.get("pincode") || ""
+      ).trim();
+
+      if (
+        !customerName ||
+        !customerMobile ||
+        !address ||
+        !city ||
+        !state ||
+        !pincode
+      ) {
+        alert("Please fill all delivery details.");
+        return;
+      }
+
+      if (!/^[0-9]{10}$/.test(customerMobile)) {
+        alert("Please enter a valid 10-digit mobile number.");
+        return;
+      }
+
+      if (!/^[0-9]{6}$/.test(pincode)) {
+        alert("Please enter a valid 6-digit PIN code.");
+        return;
+      }
+
+      // Check that the customer is signed in.
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.access_token) {
+        alert("Please sign in before placing your order.");
+        window.location.href = "/login?next=/checkout";
+        return;
+      }
+
+      const accessToken = session.access_token;
+
+      setLoading(true);
+
+      // Load Razorpay Checkout.
+      if (!window.Razorpay) {
+        const script = document.createElement("script");
+
+        script.src =
+          "https://checkout.razorpay.com/v1/checkout.js";
+        script.async = true;
+        document.body.appendChild(script);
+
+        await new Promise<void>((resolve, reject) => {
+          script.onload = () => resolve();
+          script.onerror = () =>
+            reject(new Error("Razorpay could not be loaded."));
+        });
+      }
+
+      // Create the Razorpay order.
+      const razorpayResponse = await fetch(
+        "/api/razorpay/order",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            items: cart.map((item) => ({
+              id: item.id,
+              quantity: item.quantity || 1,
+            })),
+          }),
+        }
+      );
+
+      const razorpayData = await razorpayResponse.json();
+
+      if (!razorpayResponse.ok) {
+        throw new Error(
+          razorpayData.error ||
+            "Unable to create payment order."
+        );
+      }
+
+      if (
+        Number(razorpayData.serverTotal) !==
+        Number(cartTotal)
+      ) {
+        throw new Error(
+          "Product prices changed. Please refresh the cart and try again."
+        );
+      }
+
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: razorpayData.amount,
+        currency: razorpayData.currency,
+        name: "SWAMY FOODS",
+        description: "Swamy Foods Order",
+        order_id: razorpayData.orderId,
+
+        prefill: {
+          name: customerName,
+          contact: customerMobile,
+        },
+
+        theme: {
+          color: "#008c3a",
+        },
+
+        handler: async function (paymentResponse: any) {
+          try {
+            const orderResponse = await fetch("/api/orders", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${accessToken}`,
+              },
+              body: JSON.stringify({
+                razorpay_order_id:
+                  paymentResponse.razorpay_order_id,
+
+                razorpay_payment_id:
+                  paymentResponse.razorpay_payment_id,
+
+                razorpay_signature:
+                  paymentResponse.razorpay_signature,
+
+                amount: cartTotal,
+                customer_name: customerName,
+                customer_mobile: customerMobile,
+                address,
+                city,
+                state,
+                pincode,
+
+                items: cart.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  price: item.price,
+                  quantity: item.quantity || 1,
+                  image_url: item.image_url,
+                })),
+              }),
+            });
+
+            const orderData = await orderResponse.json();
+
+            if (!orderResponse.ok || !orderData.success) {
+              alert(
+                "Payment may have succeeded, but order saving failed. Do not pay again. Contact support with Payment ID: " +
+                  paymentResponse.razorpay_payment_id
+              );
+
+              setLoading(false);
+              return;
+            }
+
+            clearCart();
+
+            window.location.href =
+              `/orders?success=1&order_id=${encodeURIComponent(
+                String(orderData.order?.id || "")
+              )}`;
+          } catch (error) {
+            console.error("ORDER SAVE ERROR =", error);
+
+            alert(
+              "Payment may have succeeded, but order confirmation failed. Do not pay again. Payment ID: " +
+                String(
+                  paymentResponse.razorpay_payment_id || "unavailable"
+                )
+            );
+
+            setLoading(false);
+          }
+        },
+
+        modal: {
+          ondismiss: function () {
+            setLoading(false);
+          },
+        },
+      };
+
+      const razorpay = new window.Razorpay(options);
+
+      razorpay.on("payment.failed", function (response: any) {
+        console.error("PAYMENT FAILED =", response.error);
+
+        alert(
+          "Payment failed. If money was deducted, verify the transaction before trying again."
+        );
+
+        setLoading(false);
+      });
+
+      razorpay.open();
+    } catch (error: any) {
+      console.error("PAYMENT ERROR =", error);
+
+      alert(error?.message || "Something went wrong.");
+
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-gray-100">
+      <Header />
+
+      <section className="mx-auto max-w-7xl px-6 py-12">
+        <h1 className="mb-8 text-4xl font-bold">
+          Checkout
+        </h1>
+
+        {cart.length === 0 ? (
+          <div className="rounded-xl bg-white p-10 text-center shadow">
+            <div className="mb-4 text-6xl">🛒</div>
+
+            <h2 className="text-2xl font-bold">
+              Your cart is empty
+            </h2>
+
+            <p className="mt-2 text-gray-500">
+              Please add products before checkout.
+            </p>
+
+            <a
+              href="/shop"
+              className="mt-6 inline-block rounded-lg bg-green-700 px-8 py-3 text-white hover:bg-green-800"
+            >
+              Continue Shopping
+            </a>
+          </div>
+        ) : (
+          <form onSubmit={handlePlaceOrder}>
+            <div className="grid gap-8 lg:grid-cols-3">
+              <div className="rounded-xl bg-white p-8 shadow lg:col-span-2">
+                <h2 className="mb-6 text-2xl font-bold">
+                  📦 Delivery Details
+                </h2>
+
+                <div className="grid gap-5 md:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block font-semibold">
+                      Full Name *
+                    </label>
+                    <input
+                      name="customer_name"
+                      type="text"
+                      required
+                      placeholder="Enter your name"
+                      autoComplete="name"
+                      className="w-full rounded-lg border px-4 py-3 outline-none focus:border-green-700"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block font-semibold">
+                      Mobile Number *
+                    </label>
+                    <input
+                      name="customer_mobile"
+                      type="tel"
+                      required
+                      maxLength={10}
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      placeholder="Enter 10-digit mobile number"
+                      className="w-full rounded-lg border px-4 py-3 outline-none focus:border-green-700"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-5">
+                  <label className="mb-2 block font-semibold">
+                    Complete Address *
+                  </label>
+                  <textarea
+                    name="address"
+                    required
+                    rows={4}
+                    autoComplete="street-address"
+                    placeholder="Enter complete delivery address"
+                    className="w-full rounded-lg border px-4 py-3 outline-none focus:border-green-700"
+                  />
+                </div>
+
+                <div className="mt-5 grid gap-5 md:grid-cols-3">
+                  <div>
+                    <label className="mb-2 block font-semibold">
+                      City *
+                    </label>
+                    <input
+                      name="city"
+                      type="text"
+                      required
+                      autoComplete="address-level2"
+                      placeholder="City"
+                      className="w-full rounded-lg border px-4 py-3 outline-none focus:border-green-700"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block font-semibold">
+                      State *
+                    </label>
+                    <input
+                      name="state"
+                      type="text"
+                      required
+                      autoComplete="address-level1"
+                      placeholder="State"
+                      className="w-full rounded-lg border px-4 py-3 outline-none focus:border-green-700"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block font-semibold">
+                      PIN Code *
+                    </label>
+                    <input
+                      name="pincode"
+                      type="text"
+                      required
+                      maxLength={6}
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      placeholder="6-digit PIN"
+                      className="w-full rounded-lg border px-4 py-3 outline-none focus:border-green-700"
+                    />
+                  </div>
+                </div>
+
+                <p className="mt-4 text-sm text-gray-500">
+                  * All delivery details are required.
+                </p>
+              </div>
+
+              <div className="h-fit rounded-xl bg-white p-6 shadow">
+                <h2 className="mb-6 text-2xl font-bold">
+                  🧾 Order Summary
+                </h2>
+
+                <div className="space-y-4">
+                  {cart.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex justify-between gap-4"
+                    >
+                      <div>
+                        <p className="font-semibold">
+                          {item.name}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          Qty: {item.quantity || 1}
+                        </p>
+                      </div>
+
+                      <p className="font-semibold">
+                        ₹
+                        {(
+                          item.price * (item.quantity || 1)
+                        ).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="my-6 border-t" />
+
+                <div className="flex justify-between text-xl font-bold">
+                  <span>Total</span>
+                  <span className="text-green-700">
+                    ₹{cartTotal.toLocaleString("en-IN")}
+                  </span>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="mt-6 w-full rounded-lg bg-orange-500 py-4 text-lg font-bold text-white hover:bg-orange-600 disabled:bg-gray-400"
+                >
+                  {loading
+                    ? "Opening Payment..."
+                    : "Proceed to Payment"}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </section>
+    </main>
+  );
+}

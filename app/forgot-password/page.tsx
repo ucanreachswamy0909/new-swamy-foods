@@ -1,0 +1,8 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { supabase } from "@/lib/supabase";
+export default function ForgotPasswordPage(){
+ const [email,setEmail]=useState(""); const [busy,setBusy]=useState(false); const [message,setMessage]=useState("");
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setMessage("");const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/reset-password`});setBusy(false);setMessage(error?error.message:"If this email is registered, a password-reset link will be sent. Check your inbox and spam folder.");}
+ return <main className="min-h-screen grid place-items-center bg-stone-100 p-4"><section className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl"><p className="text-xs font-bold tracking-widest text-amber-700">MADUGULA HALWA</p><h1 className="mt-2 text-2xl font-bold text-emerald-950">Reset password</h1><p className="mt-2 text-sm text-stone-600">Enter the email address connected to your account.</p><form onSubmit={submit} className="mt-6 space-y-4"><input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" className="w-full rounded-xl border p-3"/><button disabled={busy} className="w-full rounded-xl bg-emerald-900 py-3 font-bold text-white">{busy?"Sending…":"Send reset link"}</button></form>{message&&<p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm">{message}</p>}<p className="mt-5 text-sm"><Link href="/login" className="underline">Back to retail login</Link> · <Link href="/partner-login" className="underline">Partner login</Link></p></section></main>}
