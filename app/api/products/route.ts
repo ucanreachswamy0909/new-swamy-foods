@@ -133,10 +133,26 @@ export async function GET(request: Request) {
   }
 
   try {
+    const url = new URL(request.url);
+    const showTrash = url.searchParams.get("trash") === "true";
+
+    if (showTrash && role !== "admin") {
+      return NextResponse.json(
+        { success: false, error: "Only an admin can view the product trash." },
+        { status: 403 },
+      );
+    }
+
     let query = supabaseAdmin
       .from("products")
       .select("*")
       .order("name", { ascending: true });
+
+    if (showTrash) {
+      query = query.not("deleted_at", "is", null) as any;
+    } else {
+      query = query.is("deleted_at", null) as any;
+    }
 
     if (role === "business_partner" && userId) {
       query = query.eq("owner_id", userId) as any;
@@ -156,9 +172,11 @@ export async function GET(request: Request) {
 
     const products = (data || []).filter(
       (p: any) =>
-        role === "admin" ||
-        (role === "business_partner" && p.owner_id === userId) ||
-        (p.is_active !== false && Number(p.stock) > 0),
+        (showTrash ? p.deleted_at != null : p.deleted_at == null) &&
+        (showTrash ||
+          role === "admin" ||
+          (role === "business_partner" && p.owner_id === userId) ||
+          (p.is_active !== false && Number(p.stock) > 0)),
     );
 
     return NextResponse.json({ success: true, products });
@@ -366,6 +384,46 @@ export async function PATCH(request: Request) {
       );
     }
 
+    // Restoring a trashed product is an admin-only operation.
+    if (body.action === "restore") {
+      const adminAuth = await requireAdmin(request);
+      if (!adminAuth.user) {
+        return NextResponse.json(
+          { success: false, error: "Only an admin can restore products." },
+          { status: 403 },
+        );
+      }
+
+      const { data: restoredProduct, error: restoreError } = await supabaseAdmin
+        .from("products")
+        .update({ deleted_at: null })
+        .eq("id", id)
+        .not("deleted_at", "is", null)
+        .select("*")
+        .maybeSingle();
+
+      if (restoreError) {
+        console.error("Product restore failed:", restoreError.message);
+        return NextResponse.json(
+          { success: false, error: "Could not restore this product." },
+          { status: 503 },
+        );
+      }
+
+      if (!restoredProduct) {
+        return NextResponse.json(
+          { success: false, error: "Trashed product not found." },
+          { status: 404 },
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        product: restoredProduct,
+        message: "Product restored successfully.",
+      });
+    }
+
     const patch: Record<string, unknown> = {};
 
     if (body.name !== undefined) {
@@ -556,7 +614,8 @@ export async function PATCH(request: Request) {
     let updateQuery = supabaseAdmin
       .from("products")
       .update(patch)
-      .eq("id", id);
+      .eq("id", id)
+      .is("deleted_at", null);
 
     if (!manager.isAdmin) {
       updateQuery = updateQuery.eq("owner_id", user.id) as any;
@@ -581,6 +640,69 @@ export async function PATCH(request: Request) {
   } catch {
     return NextResponse.json(
       { success: false, error: "Invalid product update" },
+      { status: 400 },
+    );
+  }
+}
+
+
+/**
+ * Soft-delete a product by moving it to Trash.
+ * Product data and historical order snapshots are preserved.
+ * Only an authenticated admin may perform this operation.
+ */
+export async function DELETE(request: Request) {
+  const adminAuth = await requireAdmin(request);
+
+  if (!adminAuth.user) {
+    return NextResponse.json(
+      { success: false, error: "Only an admin can delete products." },
+      { status: 403 },
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const id = String(body.id || "").trim();
+
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      return NextResponse.json(
+        { success: false, error: "A valid product ID is required." },
+        { status: 400 },
+      );
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("products")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", id)
+      .is("deleted_at", null)
+      .select("id, name, deleted_at")
+      .maybeSingle();
+
+    if (error) {
+      console.error("Product soft-delete failed:", error.message);
+      return NextResponse.json(
+        { success: false, error: "Could not move this product to Trash." },
+        { status: 503 },
+      );
+    }
+
+    if (!data) {
+      return NextResponse.json(
+        { success: false, error: "Product not found or already in Trash." },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      product: data,
+      message: "Product moved to Trash successfully.",
+    });
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Invalid delete request." },
       { status: 400 },
     );
   }

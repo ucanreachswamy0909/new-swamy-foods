@@ -1,9 +1,9 @@
-
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import ProductCard from "@/components/products/ProductCard";
 import HeartCursorTrail from "@/components/ui/HeartCursorTrail";
 import MadugulaHalwaBook from "@/components/home/MadugulaHalwaBook";
+import IndiaFoodCategories from "@/components/home/IndiaFoodCategories";
 import { getProducts } from "@/lib/products";
 import { getCategories } from "@/lib/categories";
 import { getHomepageReviews } from "@/lib/homepage-data";
@@ -116,6 +116,7 @@ export default async function Home() {
           .swamy-home, .swamy-home * { transition-duration: 0.01ms !important; }
         }
       `}</style>
+
       <HomeThemeToggle />
       <HeartCursorTrail />
       <Header />
@@ -247,7 +248,10 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 3. MADUGULA STORY */}
+      {/* 3. INDIA FOOD HERITAGE CATEGORIES */}
+      <IndiaFoodCategories />
+
+      {/* 4. MADUGULA STORY */}
       <section
         id="our-story"
         className="swamy-story relative isolate overflow-hidden text-white"
@@ -325,7 +329,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 4. OUR BEST SELLERS */}
+      {/* 5. OUR BEST SELLERS */}
       <section
         id="products"
         className="mx-auto max-w-[1450px] px-5 py-10 sm:px-8 sm:py-14 lg:px-12"
@@ -364,7 +368,7 @@ export default async function Home() {
         )}
       </section>
 
-      {/* 5. PREMIUM GIFT BOX BANNER */}
+      {/* 6. PREMIUM GIFT BOX BANNER */}
       <section className="swamy-final-cta mx-4 mb-10 overflow-hidden rounded-2xl border border-[#6f2a14] text-white shadow-xl sm:mx-7 lg:mx-auto lg:max-w-[1400px]">
         <div className="grid md:grid-cols-2">
           <div className="min-h-[230px] overflow-hidden">
@@ -400,7 +404,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 6. TRUST STRIP */}
+      {/* 7. TRUST STRIP */}
       <section id="trust-strip" className="border-y border-[#ead9bb] bg-[#fff3dc]">
         <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-4 px-5 py-5 sm:grid-cols-3 sm:px-8 lg:grid-cols-6">
           {[
@@ -426,7 +430,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 7. CUSTOMER REVIEWS */}
+      {/* 8. CUSTOMER REVIEWS */}
       <section
         id="reviews"
         className="bg-[#0b2d20] px-5 py-10 text-white sm:px-8 sm:py-14"
@@ -497,7 +501,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 8. FINAL ORDER CTA */}
+      {/* 9. FINAL ORDER CTA */}
       <section className="swamy-final-cta text-white">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-5 px-5 py-9 sm:px-8 md:flex-row md:items-center md:py-12">
           <div>
@@ -534,10 +538,10 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 9. ONE HERITAGE BOOK — LAST CONTENT SECTION */}
+      {/* 10. ONE HERITAGE BOOK — LAST CONTENT SECTION */}
       <MadugulaHalwaBook />
 
-      {/* 10. FOOTER */}
+      {/* 11. FOOTER */}
       <footer id="contact" className="bg-[#160b06] text-white">
         <div className="mx-auto grid max-w-[1400px] gap-8 px-5 py-9 sm:px-8 md:grid-cols-3 lg:px-12">
           <div>

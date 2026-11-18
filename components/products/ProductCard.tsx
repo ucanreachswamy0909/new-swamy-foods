@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCart } from "@/hooks/useCart";
@@ -14,9 +13,44 @@ type Product = {
   image_url: string | null;
   stock?: number | null;
   is_active?: boolean | null;
+  category?: string | null;
+  category_name?: string | null;
+  category_slug?: string | null;
+  product_type?: string | null;
 };
 
 const FAVORITES_KEY = "swamyfoods-favorites";
+
+/**
+ * Only the currently approved Madugula Halwa collection
+ * is allowed to be purchased.
+ */
+function isMadugulaHalwaProduct(product: Product): boolean {
+  const values = [
+    product.category,
+    product.category_name,
+    product.category_slug,
+    product.product_type,
+    product.name,
+  ];
+
+  const text = values
+    .filter((value): value is string => typeof value === "string")
+    .join(" ")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ");
+
+  const approvedTerms = [
+    "madugula halwa",
+    "normal halwa",
+    "kaju halwa",
+    "badam halwa",
+    "mixed dry fruits",
+    "organic bellam",
+  ];
+
+  return approvedTerms.some((term) => text.includes(term));
+}
 
 async function track(event_type: string, product: Product) {
   try {
@@ -48,7 +82,12 @@ async function track(event_type: string, product: Product) {
 
 function CartIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 shrink-0" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className="h-5 w-5 shrink-0"
+      aria-hidden="true"
+    >
       <path
         d="M3 4h2l2.3 10.1a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 8H6"
         stroke="currentColor"
@@ -64,7 +103,12 @@ function CartIcon() {
 
 function BuyNowIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 shrink-0" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="h-5 w-5 shrink-0"
+      aria-hidden="true"
+    >
       <path d="M13.2 2 4.5 13h5.8L9.5 22 19.5 9.5h-6.2L13.2 2Z" />
     </svg>
   );
@@ -117,7 +161,10 @@ export default function ProductCard({ product }: { product: Product }) {
     return () => observer.disconnect();
   }, []);
 
+  const halwaApproved = isMadugulaHalwaProduct(product);
+
   const unavailable =
+    !halwaApproved ||
     product.is_active === false ||
     (product.stock !== undefined &&
       product.stock !== null &&
@@ -210,9 +257,15 @@ export default function ProductCard({ product }: { product: Product }) {
           />
         </Link>
 
-        <span className="absolute left-3 top-3 rounded-full bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white shadow-md">
-          Traditional Special
-        </span>
+        {halwaApproved ? (
+          <span className="absolute left-3 top-3 rounded-full bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+            Madugula Halwa
+          </span>
+        ) : (
+          <span className="absolute left-3 top-3 rounded-full bg-amber-700 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+            Coming Soon
+          </span>
+        )}
 
         <button
           type="button"
@@ -241,7 +294,7 @@ export default function ProductCard({ product }: { product: Product }) {
 
         {unavailable && (
           <span className="absolute inset-x-0 bottom-0 bg-black/65 px-3 py-2 text-center text-sm font-bold text-white">
-            Currently Unavailable
+            {halwaApproved ? "Currently Unavailable" : "Coming Soon — Not Available for Order"}
           </span>
         )}
       </div>
@@ -301,12 +354,20 @@ export default function ProductCard({ product }: { product: Product }) {
         </div>
 
         <div className="mt-auto pt-4">
-          <p
-            className="text-2xl font-extrabold tracking-tight text-emerald-800"
-            style={{ color: isDarkTheme ? "#065f46" : undefined }}
-          >
-            ₹{Number(product.price).toLocaleString("en-IN")}
-          </p>
+          {halwaApproved && (
+            <p
+              className="text-2xl font-extrabold tracking-tight text-emerald-800"
+              style={{ color: isDarkTheme ? "#065f46" : undefined }}
+            >
+              ₹{Number(product.price).toLocaleString("en-IN")}
+            </p>
+          )}
+
+          {!halwaApproved && (
+            <p className="text-sm font-bold text-amber-700">
+              Product launch coming soon
+            </p>
+          )}
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button
@@ -317,11 +378,13 @@ export default function ProductCard({ product }: { product: Product }) {
             >
               <CartIcon />
               <span className="text-center">
-                {unavailable
-                  ? "Unavailable"
-                  : added
-                    ? "Added ✓"
-                    : "Add to Cart"}
+                {!halwaApproved
+                  ? "Coming Soon"
+                  : unavailable
+                    ? "Unavailable"
+                    : added
+                      ? "Added ✓"
+                      : "Add to Cart"}
               </span>
             </button>
 
@@ -333,7 +396,11 @@ export default function ProductCard({ product }: { product: Product }) {
             >
               <BuyNowIcon />
               <span className="text-center">
-                {buying ? "Opening..." : "Buy Now"}
+                {!halwaApproved
+                  ? "Coming Soon"
+                  : buying
+                    ? "Opening..."
+                    : "Buy Now"}
               </span>
             </button>
           </div>

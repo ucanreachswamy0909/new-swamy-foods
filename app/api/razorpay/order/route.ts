@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import Razorpay from "razorpay";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -82,7 +81,7 @@ async function calculateCart(items: CartItem[]) {
   const { data: products, error } = await supabaseAdmin
     .from("products")
     .select(
-      "id,name,price,stock,is_active,sf_accepting_orders,sf_out_of_stock,image_url"
+      "id,name,price,stock,is_active,sf_accepting_orders,sf_out_of_stock,image_url,deleted_at"
     )
     .in("id", ids);
 
@@ -103,6 +102,7 @@ async function calculateCart(items: CartItem[]) {
 
     if (
       !product ||
+      product.deleted_at !== null ||
       product.is_active === false ||
       product.sf_accepting_orders === false ||
       product.sf_out_of_stock === true ||

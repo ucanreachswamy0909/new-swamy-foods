@@ -13,6 +13,12 @@ type Product = {
   description: string;
   price: number;
   image_url: string | null;
+  category?: string | null;
+  category_name?: string | null;
+  category_slug?: string | null;
+  product_type?: string | null;
+  is_active?: boolean | null;
+  stock?: number | null;
 };
 
 type CartItem = Product & {
@@ -34,6 +40,67 @@ const CartContext = createContext<CartContextType | undefined>(
   undefined
 );
 
+const CART_STORAGE_KEY = "swamy-foods-cart";
+
+/**
+ * Only approved Madugula Halwa products
+ * are allowed in the shopping cart.
+ */
+function isApprovedHalwa(product: Product): boolean {
+  const productName = String(product.name || "").toLowerCase();
+
+  const categoryDetails = [
+    product.category,
+    product.category_name,
+    product.category_slug,
+    product.product_type,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ");
+
+  const combinedText = `${productName} ${categoryDetails}`;
+
+  const hasHalwaName = productName.includes("halwa");
+
+  const hasApprovedIdentity =
+    combinedText.includes("madugula") ||
+    combinedText.includes("normal halwa") ||
+    combinedText.includes("kaju halwa") ||
+    combinedText.includes("badam halwa") ||
+    combinedText.includes("mixed dry fruits") ||
+    combinedText.includes("organic bellam");
+
+  return hasHalwaName && hasApprovedIdentity;
+}
+
+function isValidCartItem(item: any): item is CartItem {
+  if (!item || typeof item !== "object") return false;
+
+  if (
+    typeof item.id !== "string" ||
+    typeof item.name !== "string" ||
+    !Number.isFinite(Number(item.price)) ||
+    !Number.isFinite(Number(item.quantity)) ||
+    Number(item.quantity) <= 0
+  ) {
+    return false;
+  }
+
+  if (item.is_active === false) return false;
+
+  if (
+    item.stock !== undefined &&
+    item.stock !== null &&
+    Number(item.stock) <= 0
+  ) {
+    return false;
+  }
+
+  return isApprovedHalwa(item);
+}
+
 export function CartProvider({
   children,
 }: {
@@ -42,36 +109,68 @@ export function CartProvider({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
 
-  // Load cart from browser storage
+  // Load only approved products from browser storage.
   useEffect(() => {
     try {
-      const savedCart = localStorage.getItem("swamy-foods-cart");
+      const savedCart = localStorage.getItem(CART_STORAGE_KEY);
 
       if (savedCart) {
-        setCart(JSON.parse(savedCart));
+        const parsedCart = JSON.parse(savedCart);
+
+        if (Array.isArray(parsedCart)) {
+          const approvedCart = parsedCart.filter(isValidCartItem);
+
+          setCart(approvedCart);
+        }
       }
     } catch (error) {
       console.error("Could not load cart:", error);
+
+      localStorage.removeItem(CART_STORAGE_KEY);
     }
 
     setLoaded(true);
   }, []);
 
-  // Save cart whenever it changes
+  // Save cart whenever it changes.
   useEffect(() => {
     if (!loaded) return;
 
     try {
+      const approvedCart = cart.filter(isValidCartItem);
+
       localStorage.setItem(
-        "swamy-foods-cart",
-        JSON.stringify(cart)
+        CART_STORAGE_KEY,
+        JSON.stringify(approvedCart)
       );
     } catch (error) {
       console.error("Could not save cart:", error);
     }
   }, [cart, loaded]);
 
+  // Add only approved Madugula Halwa products.
   const addToCart = (product: Product) => {
+    if (!isApprovedHalwa(product)) {
+      console.warn(
+        "This product is Coming Soon and cannot be added to cart."
+      );
+      return;
+    }
+
+    if (product.is_active === false) {
+      console.warn("This product is currently inactive.");
+      return;
+    }
+
+    if (
+      product.stock !== undefined &&
+      product.stock !== null &&
+      product.stock <= 0
+    ) {
+      console.warn("This product is out of stock.");
+      return;
+    }
+
     setCart((currentCart) => {
       const existingItem = currentCart.find(
         (item) => item.id === product.id
@@ -98,10 +197,11 @@ export function CartProvider({
     });
   };
 
+  // Increase quantity.
   const increaseQuantity = (productId: string) => {
     setCart((currentCart) =>
       currentCart.map((item) =>
-        item.id === productId
+        item.id === productId && isValidCartItem(item)
           ? {
               ...item,
               quantity: item.quantity + 1,
@@ -111,6 +211,7 @@ export function CartProvider({
     );
   };
 
+  // Decrease quantity.
   const decreaseQuantity = (productId: string) => {
     setCart((currentCart) =>
       currentCart
@@ -126,6 +227,7 @@ export function CartProvider({
     );
   };
 
+  // Remove an item.
   const removeFromCart = (productId: string) => {
     setCart((currentCart) =>
       currentCart.filter(
@@ -134,6 +236,7 @@ export function CartProvider({
     );
   };
 
+  // Clear entire cart.
   const clearCart = () => {
     setCart([]);
   };
@@ -145,7 +248,7 @@ export function CartProvider({
 
   const cartTotal = cart.reduce(
     (total, item) =>
-      total + item.price * item.quantity,
+      total + Number(item.price) * item.quantity,
     0
   );
 

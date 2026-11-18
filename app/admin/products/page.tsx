@@ -26,6 +26,7 @@ type Product = {
   sf_mrp?: number | null;
   sf_accepting_orders?: boolean | null;
   sf_out_of_stock?: boolean | null;
+  deleted_at?: string | null;
 };
 
 type ProductForm = {
@@ -93,6 +94,7 @@ export default function AdminProductsPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [showTrash, setShowTrash] = useState(false);
 
   const dark = theme === "dark";
 
@@ -144,7 +146,7 @@ export default function AdminProductsPage() {
     try {
       const { data } = await supabase.auth.getSession();
 
-      const res = await fetch("/api/products", {
+      const res = await fetch(showTrash ? "/api/products?trash=true" : "/api/products", {
         headers: {
           Authorization: `Bearer ${data.session?.access_token || ""}`,
         },
@@ -167,7 +169,7 @@ export default function AdminProductsPage() {
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [showTrash]);
 
   function beginEdit(p: Product) {
     setEditing(p.id);
@@ -315,6 +317,50 @@ export default function AdminProductsPage() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Update failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function moveToTrash(p: Product) {
+    const confirmed = window.confirm(
+      `Move "${p.name}" to Trash? It will no longer appear in the normal product catalog. You can restore it later.`
+    );
+    if (!confirmed) return;
+
+    setBusyId(p.id);
+    setError("");
+    setMessage("");
+    try {
+      await api("/api/products", {
+        method: "DELETE",
+        body: JSON.stringify({ id: p.id }),
+      });
+      setMessage(`"${p.name}" moved to Trash.`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not move product to Trash.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function restoreProduct(p: Product) {
+    const confirmed = window.confirm(`Restore "${p.name}" to the product catalog?`);
+    if (!confirmed) return;
+
+    setBusyId(p.id);
+    setError("");
+    setMessage("");
+    try {
+      await api("/api/products", {
+        method: "PATCH",
+        body: JSON.stringify({ id: p.id, action: "restore" }),
+      });
+      setMessage(`"${p.name}" restored. Its previous visibility and stock settings are unchanged.`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not restore product.");
     } finally {
       setBusyId(null);
     }
@@ -846,7 +892,32 @@ export default function AdminProductsPage() {
           </Panel>
 
           <section className="min-w-0">
-            <Panel title={`Product Catalog · ${filteredProducts.length}`}>
+            <Panel title={`${showTrash ? "Product Trash" : "Product Catalog"} · ${filteredProducts.length}`}>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className={`text-xs ${page.muted}`}>
+                  {showTrash
+                    ? "Deleted products are stored here and can be restored."
+                    : "Active catalog products. Use Delete to move a product to Trash."}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTrash((value) => !value);
+                    setSearch("");
+                    setFilter("all");
+                    setTypeFilter("all");
+                    reset();
+                  }}
+                  className={`rounded-xl border px-4 py-2.5 text-xs font-black transition ${
+                    showTrash
+                      ? "border-emerald-500 bg-emerald-500 text-[#052016]"
+                      : `${page.line} ${page.button}`
+                  }`}
+                >
+                  {showTrash ? "← Back to Products" : "🗑 View Trash"}
+                </button>
+              </div>
+
               <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_200px]">
                 <input
                   type="search"
@@ -872,30 +943,32 @@ export default function AdminProductsPage() {
                 </select>
               </div>
 
-              <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-                {(
-                  [
-                    ["all", "All Products", products.length],
-                    ["visible", "Visible", visibleCount],
-                    ["hidden", "Hidden", hiddenCount],
-                    ["low", "Low Stock", lowCount],
-                    ["out", "Out of Stock", outCount],
-                  ] as [Filter, string, number][]
-                ).map(([value, label, count]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setFilter(value)}
-                    className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-black transition ${
-                      filter === value
-                        ? "border-emerald-500 bg-emerald-500 text-[#052016]"
-                        : `${page.line} ${page.button}`
-                    }`}
-                  >
-                    {label} ({count})
-                  </button>
-                ))}
-              </div>
+              {!showTrash && (
+                <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
+                  {(
+                    [
+                      ["all", "All Products", products.length],
+                      ["visible", "Visible", visibleCount],
+                      ["hidden", "Hidden", hiddenCount],
+                      ["low", "Low Stock", lowCount],
+                      ["out", "Out of Stock", outCount],
+                    ] as [Filter, string, number][]
+                  ).map(([value, label, count]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setFilter(value)}
+                      className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-black transition ${
+                        filter === value
+                          ? "border-emerald-500 bg-emerald-500 text-[#052016]"
+                          : `${page.line} ${page.button}`
+                      }`}
+                    >
+                      {label} ({count})
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {loading ? (
                 <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
@@ -909,9 +982,9 @@ export default function AdminProductsPage() {
               ) : products.length === 0 ? (
                 <div className={`rounded-xl border border-dashed p-10 text-center ${page.line}`}>
                   <p className="text-3xl">📦</p>
-                  <p className={`mt-3 font-bold ${page.text}`}>No products found</p>
+                  <p className={`mt-3 font-bold ${page.text}`}>{showTrash ? "Trash is empty" : "No products found"}</p>
                   <p className={`mt-2 text-xs ${page.muted}`}>
-                    Check your product API or add your first product.
+                    {showTrash ? "Products you delete will appear here." : "Check your product API or add your first product."}
                   </p>
                 </div>
               ) : filteredProducts.length === 0 ? (
@@ -1068,36 +1141,57 @@ export default function AdminProductsPage() {
                           </div>
 
                           <div className="mt-4 grid grid-cols-2 gap-2">
-                            <button
-                              type="button"
-                              onClick={() => beginEdit(p)}
-                              className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${
-                                dark
-                                  ? "border-white/10 bg-white/[0.04] text-white hover:border-emerald-400/40 hover:bg-emerald-400/10"
-                                  : "border-stone-200 bg-white text-stone-800 hover:bg-emerald-50"
-                              }`}
-                            >
-                              ✎ Edit Product
-                            </button>
+                            {showTrash ? (
+                              <button
+                                type="button"
+                                disabled={busyId === p.id}
+                                onClick={() => void restoreProduct(p)}
+                                className="col-span-2 rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-black text-[#052016] transition hover:bg-emerald-400 disabled:opacity-50"
+                              >
+                                {busyId === p.id ? "Restoring..." : "↶ Restore Product"}
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => beginEdit(p)}
+                                  className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${
+                                    dark
+                                      ? "border-white/10 bg-white/[0.04] text-white hover:border-emerald-400/40 hover:bg-emerald-400/10"
+                                      : "border-stone-200 bg-white text-stone-800 hover:bg-emerald-50"
+                                  }`}
+                                >
+                                  ✎ Edit Product
+                                </button>
 
-                            <button
-                              type="button"
-                              disabled={busyId === p.id}
-                              onClick={() => void toggle(p)}
-                              className={`rounded-xl px-3 py-2.5 text-xs font-black transition disabled:opacity-50 ${
-                                hidden
-                                  ? "bg-emerald-500 text-[#052016] hover:bg-emerald-400"
-                                  : dark
-                                    ? "bg-white/10 text-slate-200 hover:bg-rose-500/15 hover:text-rose-300"
-                                    : "bg-stone-100 text-stone-700 hover:bg-rose-50 hover:text-rose-700"
-                              }`}
-                            >
-                              {busyId === p.id
-                                ? "Updating..."
-                                : hidden
-                                  ? "Show Product"
-                                  : "Hide Product"}
-                            </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId === p.id}
+                                  onClick={() => void toggle(p)}
+                                  className={`rounded-xl px-3 py-2.5 text-xs font-black transition disabled:opacity-50 ${
+                                    hidden
+                                      ? "bg-emerald-500 text-[#052016] hover:bg-emerald-400"
+                                      : dark
+                                        ? "bg-white/10 text-slate-200 hover:bg-rose-500/15 hover:text-rose-300"
+                                        : "bg-stone-100 text-stone-700 hover:bg-rose-50 hover:text-rose-700"
+                                  }`}
+                                >
+                                  {busyId === p.id
+                                    ? "Updating..."
+                                    : hidden
+                                      ? "Show Product"
+                                      : "Hide Product"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId === p.id}
+                                  onClick={() => void moveToTrash(p)}
+                                  className="col-span-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs font-black text-rose-500 transition hover:bg-rose-500/20 disabled:opacity-50"
+                                >
+                                  {busyId === p.id ? "Moving..." : "🗑 Delete / Move to Trash"}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       </article>
