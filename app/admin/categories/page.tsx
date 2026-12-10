@@ -10,6 +10,15 @@ import {
   type FormEvent,
 } from "react";
 import { supabase } from "@/lib/supabase";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import LanguageSelector from "@/components/i18n/LanguageSelector";
+import { getLocalizedCategoryName } from "@/lib/i18n";
+
+type CategoryTranslations = {
+  en?: { name?: string };
+  te?: { name?: string };
+  hi?: { name?: string };
+};
 
 type Category = {
   id: string;
@@ -23,6 +32,12 @@ type Category = {
   is_featured: boolean;
   display_order: number;
   seller_access_mode: "all" | "selected";
+  launch_status?: "live" | "coming_soon" | "hidden";
+  allow_partner_submissions?: boolean;
+  allow_customer_purchases?: boolean;
+  launch_date?: string | null;
+  commission_rate_pct?: number | null;
+  sf_translations?: CategoryTranslations | null;
 };
 
 type Seller = {
@@ -33,9 +48,16 @@ type Seller = {
   is_active: boolean;
 };
 
-type FormState = Omit<Category, "id"> & {
+type FormState = Omit<Category, "id" | "sf_translations" | "commission_rate_pct"> & {
   id?: string;
   allowed_seller_ids: string[];
+  launch_status: "live" | "coming_soon" | "hidden";
+  allow_partner_submissions: boolean;
+  allow_customer_purchases: boolean;
+  launch_date: string;
+  commission_rate_pct: string;
+  teName: string;
+  hiName: string;
 };
 
 const emptyForm: FormState = {
@@ -49,7 +71,14 @@ const emptyForm: FormState = {
   is_featured: false,
   display_order: 100,
   seller_access_mode: "all",
+  launch_status: "coming_soon",
+  allow_partner_submissions: false,
+  allow_customer_purchases: false,
+  launch_date: "",
+  commission_rate_pct: "",
   allowed_seller_ids: [],
+  teName: "",
+  hiName: "",
 };
 
 function CategoryImage({
@@ -86,6 +115,7 @@ function CategoryImage({
 }
 
 export default function AdminCategoriesPage() {
+  const { dict, locale } = useLanguage();
   const [categories, setCategories] = useState<Category[]>([]);
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [accessBySlug, setAccessBySlug] = useState<Record<string, string[]>>(
@@ -147,7 +177,13 @@ export default function AdminCategoriesPage() {
   }, [api]);
 
   useEffect(() => {
-    void load();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
   }, [load]);
 
   const filtered = useMemo(
@@ -161,11 +197,32 @@ export default function AdminCategoriesPage() {
   );
 
   function edit(category: Category) {
+    const derivedLaunch =
+      category.launch_status ||
+      (category.is_active === false
+        ? "hidden"
+        : category.is_published
+          ? "live"
+          : "coming_soon");
     setForm({
       ...category,
       description: category.description ?? "",
       image_url: category.image_url ?? "",
+      launch_status: derivedLaunch,
+      allow_partner_submissions: Boolean(category.allow_partner_submissions),
+      allow_customer_purchases:
+        typeof category.allow_customer_purchases === "boolean"
+          ? category.allow_customer_purchases
+          : derivedLaunch === "live",
+      launch_date: category.launch_date ?? "",
+      commission_rate_pct:
+        category.commission_rate_pct !== null &&
+        category.commission_rate_pct !== undefined
+          ? String(category.commission_rate_pct)
+          : "",
       allowed_seller_ids: accessBySlug[category.slug] ?? [],
+      teName: category.sf_translations?.te?.name || "",
+      hiName: category.sf_translations?.hi?.name || "",
     });
 
     setMessage("");
@@ -186,10 +243,29 @@ export default function AdminCategoriesPage() {
     setMessage("");
 
     try {
+      const sfTranslations: CategoryTranslations = {};
+      if (form.teName.trim()) {
+        sfTranslations.te = { name: form.teName.trim() };
+      }
+      if (form.hiName.trim()) {
+        sfTranslations.hi = { name: form.hiName.trim() };
+      }
+
+      const { teName: _te, hiName: _hi, ...rest } = form;
+      void _te;
+      void _hi;
+
       const body = {
-        ...form,
+        ...rest,
         slug: form.slug.trim() || form.name,
         display_order: Number(form.display_order),
+        launch_date: form.launch_date.trim() || null,
+        commission_rate_pct: form.commission_rate_pct.trim()
+          ? Number(form.commission_rate_pct)
+          : null,
+        ...(Object.keys(sfTranslations).length > 0 || form.id
+          ? { sf_translations: sfTranslations }
+          : {}),
       };
 
       const result = await api(form.id ? "PATCH" : "POST", body);
@@ -238,46 +314,48 @@ export default function AdminCategoriesPage() {
   }
 
   return (
-    <main className="min-h-screen bg-stone-100 text-stone-900">
+    <main className="min-h-screen bg-stone-100 text-stone-900 dark:bg-[#071711] dark:text-[#fff3dc]">
       <header className="bg-emerald-950 px-5 py-5 text-white md:px-10">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[.25em] text-amber-300">
-              Swamy Foods · Admin
+              {dict.common.brandName} · Admin
             </p>
             <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
-              Dynamic Categories
+              {dict.admin.categoriesTitle}
             </h1>
             <p className="mt-1 text-sm text-emerald-100">
               Manage storefront categories, images and seller access.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/admin"
-              className="rounded-lg border border-white/30 px-4 py-2"
+              className="rounded-lg border border-white/30 px-4 py-2 text-sm"
             >
-              Dashboard
+              {dict.admin.backToDashboard}
             </Link>
             <Link
               href="/admin/products"
-              className="rounded-lg border border-white/30 px-4 py-2"
+              className="rounded-lg border border-white/30 px-4 py-2 text-sm"
             >
-              Products
+              {dict.admin.productsLink}
             </Link>
+            <LanguageSelector variant="compact" />
             <button
+              type="button"
               onClick={() => void load()}
-              className="rounded-lg bg-amber-300 px-4 py-2 font-semibold text-emerald-950"
+              className="rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-emerald-950 dark:text-[#fff3dc]"
             >
-              Refresh
+              {dict.admin.refresh}
             </button>
           </div>
         </div>
       </header>
 
       <div className="mx-auto grid max-w-7xl gap-6 p-4 md:p-8 lg:grid-cols-[minmax(320px,.85fr)_minmax(0,1.4fr)]">
-        <section className="h-fit rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <section className="h-fit rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-emerald-900/60 dark:bg-[#0c2119]">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-xl font-bold">
               {form.id ? "Edit category" : "Create category"}
@@ -287,7 +365,7 @@ export default function AdminCategoriesPage() {
               <button
                 onClick={reset}
                 type="button"
-                className="text-sm font-semibold text-emerald-800 underline"
+                className="text-sm font-semibold text-emerald-800 underline dark:text-emerald-300"
               >
                 Cancel edit
               </button>
@@ -315,7 +393,7 @@ export default function AdminCategoriesPage() {
                           .replace(/^-|-$/g, ""),
                   })
                 }
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal dark:border-emerald-800/70"
                 placeholder="e.g. Organic Bellam Halwa"
               />
             </label>
@@ -328,10 +406,10 @@ export default function AdminCategoriesPage() {
                 onChange={(e) =>
                   setForm({ ...form, slug: e.target.value })
                 }
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal dark:border-emerald-800/70"
                 placeholder="organic-bellam-halwa"
               />
-              <span className="mt-1 block text-xs font-normal text-stone-500">
+              <span className="mt-1 block text-xs font-normal text-stone-500 dark:text-emerald-200/65">
                 Unique URL-safe identifier. Keep it stable when possible.
               </span>
             </label>
@@ -345,30 +423,62 @@ export default function AdminCategoriesPage() {
                 onChange={(e) =>
                   setForm({ ...form, description: e.target.value })
                 }
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal dark:border-emerald-800/70"
               />
             </label>
+
+            <details className="rounded-xl border border-stone-200 bg-stone-50 p-3 dark:border-emerald-900/60 dark:bg-[#0f291f]">
+              <summary className="cursor-pointer text-sm font-semibold text-emerald-950 dark:text-[#fff3dc]">
+                🌐 {dict.partner.multilangHeading}
+              </summary>
+              <div className="mt-3 space-y-3">
+                <label className="block text-xs font-semibold">
+                  తెలుగు పేరు (Telugu Category Name)
+                  <input
+                    maxLength={100}
+                    value={form.teName}
+                    onChange={(e) =>
+                      setForm({ ...form, teName: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-normal dark:border-emerald-800/70 dark:bg-[#0c2119]"
+                    placeholder="ఉదా. ఆర్గానిక్ బెల్లం హల్వా"
+                  />
+                </label>
+                <label className="block text-xs font-semibold">
+                  हिन्दी नाम (Hindi Category Name)
+                  <input
+                    maxLength={100}
+                    value={form.hiName}
+                    onChange={(e) =>
+                      setForm({ ...form, hiName: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-normal dark:border-emerald-800/70 dark:bg-[#0c2119]"
+                    placeholder="उदा. ऑर्गेनिक गुड़ हलवा"
+                  />
+                </label>
+              </div>
+            </details>
 
             <div>
               <label className="block text-sm font-semibold">
                 Category Image URL
                 <input
-                  type="url"
+                  type="text"
                   value={form.image_url ?? ""}
                   onChange={(e) =>
                     setForm({ ...form, image_url: e.target.value })
                   }
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal"
-                  placeholder="https://..."
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal dark:border-emerald-800/70"
+                  placeholder="https://... or /images/heritage/..."
                 />
               </label>
-              <p className="mt-1 text-xs text-stone-500">
-                Paste a publicly accessible image URL.
+              <p className="mt-1 text-xs text-stone-500 dark:text-emerald-200/65">
+                Paste a publicly accessible image URL or local /images/heritage/ path.
               </p>
 
               {form.image_url?.trim() && (
                 <div className="mt-3">
-                  <p className="mb-2 text-xs font-semibold text-stone-600">
+                  <p className="mb-2 text-xs font-semibold text-stone-600 dark:text-emerald-200/80">
                     Image preview
                   </p>
                   <CategoryImage
@@ -395,17 +505,70 @@ export default function AdminCategoriesPage() {
                     display_order: Number(e.target.value),
                   })
                 }
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 font-normal dark:border-emerald-800/70"
               />
             </label>
 
-            <fieldset className="grid grid-cols-2 gap-3 rounded-xl bg-stone-50 p-3 text-sm">
+            <label className="block text-sm font-semibold">
+              Launch Status (LIVE / COMING SOON / HIDDEN)
+              <select
+                value={form.launch_status}
+                onChange={(e) => {
+                  const next = e.target.value as "live" | "coming_soon" | "hidden";
+                  setForm({
+                    ...form,
+                    launch_status: next,
+                    is_published: next === "live",
+                    is_active: next !== "hidden",
+                    allow_customer_purchases: next === "live",
+                  });
+                }}
+                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 font-semibold dark:border-emerald-800/70 dark:bg-[#0c2119]"
+              >
+                <option value="live">LIVE — Open for browsing &amp; orders</option>
+                <option value="coming_soon">COMING SOON — Visible, Preparing for Launch</option>
+                <option value="hidden">HIDDEN — Not shown publicly</option>
+              </select>
+            </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs font-semibold">
+                Target Launch Date (Optional)
+                <input
+                  type="date"
+                  value={form.launch_date}
+                  onChange={(e) =>
+                    setForm({ ...form, launch_date: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-normal dark:border-emerald-800/70"
+                />
+              </label>
+              <label className="block text-xs font-semibold">
+                Category Commission % (Optional)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={form.commission_rate_pct}
+                  onChange={(e) =>
+                    setForm({ ...form, commission_rate_pct: e.target.value })
+                  }
+                  placeholder="Default 15"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-normal dark:border-emerald-800/70"
+                />
+              </label>
+            </div>
+
+            <fieldset className="grid grid-cols-2 gap-3 rounded-xl bg-stone-50 p-3 text-sm dark:bg-[#0f291f]">
               {(
                 [
                   ["is_published", "Published"],
                   ["is_active", "Available"],
                   ["show_on_homepage", "Show on homepage"],
                   ["is_featured", "Featured"],
+                  ["allow_customer_purchases", "Allow Customer Purchases"],
+                  ["allow_partner_submissions", "Allow Partner Submissions"],
                 ] as const
               ).map(([key, label]) => (
                 <label key={key} className="flex items-center gap-2">
@@ -431,22 +594,22 @@ export default function AdminCategoriesPage() {
                     seller_access_mode: e.target.value as "all" | "selected",
                   })
                 }
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 font-normal"
+                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 font-normal dark:border-emerald-800/70 dark:bg-[#0c2119]"
               >
-                <option value="all">All active sellers/retailers</option>
-                <option value="selected">Selected sellers only</option>
+                <option value="all">All active Business Partners</option>
+                <option value="selected">Selected Business Partners only</option>
               </select>
             </label>
 
             {form.seller_access_mode === "selected" && (
-              <fieldset className="rounded-xl border border-stone-200 p-3">
+              <fieldset className="rounded-xl border border-stone-200 p-3 dark:border-emerald-900/60">
                 <legend className="px-1 text-sm font-semibold">
-                  Allowed sellers
+                  Allowed Business Partners
                 </legend>
 
                 {sellers.length === 0 ? (
-                  <p className="text-sm text-stone-500">
-                    No seller/retailer profiles were returned.
+                  <p className="text-sm text-stone-500 dark:text-emerald-200/65">
+                    No active Business Partner profiles were returned.
                   </p>
                 ) : (
                   <div className="max-h-52 space-y-2 overflow-y-auto">
@@ -479,7 +642,7 @@ export default function AdminCategoriesPage() {
                           {seller.full_name ||
                             seller.business_name ||
                             seller.user_id}
-                          <span className="block text-xs text-stone-500">
+                          <span className="block text-xs text-stone-500 dark:text-emerald-200/65">
                             {seller.role}
                             {seller.is_active ? " · active" : " · inactive"}
                           </span>
@@ -494,7 +657,7 @@ export default function AdminCategoriesPage() {
             {error && (
               <p
                 role="alert"
-                className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
+                className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-300"
               >
                 {error}
               </p>
@@ -503,7 +666,7 @@ export default function AdminCategoriesPage() {
             {message && (
               <p
                 role="status"
-                className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"
+                className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
               >
                 {message}
               </p>
@@ -522,15 +685,15 @@ export default function AdminCategoriesPage() {
           </form>
         </section>
 
-        <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-emerald-900/60 dark:bg-[#0c2119]">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold">Existing categories</h2>
-              <p className="mt-1 text-sm text-stone-500">
+              <p className="mt-1 text-sm text-stone-500 dark:text-emerald-200/65">
                 Category photos, visibility and seller access.
               </p>
             </div>
-            <span className="rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold">
+            <span className="rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold dark:bg-[#071711]">
               {categories.length} total
             </span>
           </div>
@@ -539,15 +702,15 @@ export default function AdminCategoriesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search categories…"
-            className="mt-4 w-full rounded-lg border border-stone-300 px-3 py-2.5"
+            className="mt-4 w-full rounded-lg border border-stone-300 px-3 py-2.5 dark:border-emerald-800/70"
           />
 
           {loading ? (
-            <p className="py-12 text-center text-stone-500">
+            <p className="py-12 text-center text-stone-500 dark:text-emerald-200/65">
               Loading categories…
             </p>
           ) : filtered.length === 0 ? (
-            <p className="py-12 text-center text-stone-500">
+            <p className="py-12 text-center text-stone-500 dark:text-emerald-200/65">
               No categories found.
             </p>
           ) : (
@@ -555,7 +718,7 @@ export default function AdminCategoriesPage() {
               {filtered.map((category) => (
                 <article
                   key={category.id}
-                  className="rounded-xl border border-stone-200 p-3 sm:p-4"
+                  className="rounded-xl border border-stone-200 p-3 sm:p-4 dark:border-emerald-900/60"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                     <CategoryImage
@@ -567,56 +730,60 @@ export default function AdminCategoriesPage() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
                           <h3 className="break-words font-bold">
-                            {category.name}
+                            {getLocalizedCategoryName(
+                              category.name,
+                              locale,
+                              category.sf_translations ?? null
+                            )}
                           </h3>
-                          <p className="break-all text-xs text-stone-500">
+                          <p className="break-all text-xs text-stone-500 dark:text-emerald-200/65">
                             /{category.slug} · Order {category.display_order}
                           </p>
                         </div>
 
                         <button
                           onClick={() => edit(category)}
-                          className="shrink-0 rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold"
+                          className="shrink-0 rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold dark:border-emerald-800/70"
                         >
                           Edit
                         </button>
                       </div>
 
                       {category.description && (
-                        <p className="mt-2 text-sm text-stone-600">
+                        <p className="mt-2 text-sm text-stone-600 dark:text-emerald-200/80">
                           {category.description}
                         </p>
                       )}
 
                       <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
                         {category.is_published ? (
-                          <span className="rounded-full bg-emerald-100 px-2 py-1 text-emerald-800">
+                          <span className="rounded-full bg-emerald-100 px-2 py-1 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
                             Published
                           </span>
                         ) : (
-                          <span className="rounded-full bg-stone-100 px-2 py-1">
+                          <span className="rounded-full bg-stone-100 px-2 py-1 dark:bg-[#071711]">
                             Unpublished
                           </span>
                         )}
 
                         {category.is_active ? (
-                          <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-800">
+                          <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-800 dark:bg-blue-900/45 dark:text-blue-300">
                             Available
                           </span>
                         ) : (
-                          <span className="rounded-full bg-red-100 px-2 py-1 text-red-800">
+                          <span className="rounded-full bg-red-100 px-2 py-1 text-red-800 dark:bg-red-900/45 dark:text-red-300">
                             Disabled
                           </span>
                         )}
 
                         {category.show_on_homepage && (
-                          <span className="rounded-full bg-amber-100 px-2 py-1 text-amber-900">
+                          <span className="rounded-full bg-amber-100 px-2 py-1 text-amber-900 dark:bg-amber-900/45 dark:text-amber-200">
                             Homepage
                           </span>
                         )}
 
                         {category.is_featured && (
-                          <span className="rounded-full bg-purple-100 px-2 py-1 text-purple-800">
+                          <span className="rounded-full bg-purple-100 px-2 py-1 text-purple-800 dark:bg-purple-900/45 dark:text-purple-300">
                             Featured
                           </span>
                         )}
@@ -648,7 +815,7 @@ export default function AdminCategoriesPage() {
                           <button
                             key={key}
                             onClick={() => void quickToggle(category, key)}
-                            className="rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold hover:bg-stone-200"
+                            className="rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold hover:bg-stone-200 dark:bg-[#071711] dark:hover:bg-white/[0.12]"
                           >
                             {label}
                           </button>

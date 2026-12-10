@@ -1,97 +1,172 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import LanguageSelector from "@/components/i18n/LanguageSelector";
+import {
+  getDefaultRouteForRole,
+  sanitizeOAuthNextParam,
+  sanitizeRedirectPath,
+} from "@/lib/auth-helpers";
 
-type LoginMethod = "email" | "mobile_otp";
-
+type LoginMethod = "email" | "mobile_password" | "mobile_otp";
 type LoginMode = "email" | "mobile";
+type MobileAuthMode = "password" | "otp";
+type OtpChannel = "whatsapp" | "sms";
+
+type OtpCapabilities = {
+  whatsappAvailable: boolean;
+  smsConfigured: boolean;
+  smsLoginAvailable: boolean;
+  preferredLoginChannel: OtpChannel | null;
+  smsStatusNotice: string;
+};
 
 async function trackLoginEvent(
-
   eventType: "login_success" | "login_failed",
-
   method: LoginMethod,
-
   reason?: string
-
 ) {
-
   try {
-
     const { data } = await supabase.auth.getSession();
-
     await fetch("/api/analytics/event", {
-
       method: "POST",
-
       headers: {
-
         "Content-Type": "application/json",
-
         ...(data.session?.access_token
-
           ? { Authorization: `Bearer ${data.session.access_token}` }
-
           : {}),
-
       },
-
       body: JSON.stringify({
-
         event_type: eventType,
-
         route: "/login",
-
         details: { method, ...(reason ? { reason } : {}) },
-
       }),
-
     });
-
   } catch (error) {
-
     console.error("Login analytics failed:", error);
-
   }
-
 }
 
-export default function LoginPage() {
+function LoginPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { dict } = useLanguage();
+  const {
+    initialized,
+    loading,
+    roleResolved,
+    isAuthenticated,
+    role,
+    isActive,
+    refreshAuth,
+  } = useAuth();
 
   const [mode, setMode] = useState<LoginMode>("mobile");
-
+  const [mobileAuthMode, setMobileAuthMode] = useState<MobileAuthMode>("password");
   const [email, setEmail] = useState("");
-
   const [password, setPassword] = useState("");
-
   const [showPassword, setShowPassword] = useState(false);
-
   const [phone, setPhone] = useState("");
-
+  const [mobilePassword, setMobilePassword] = useState("");
+  const [showMobilePassword, setShowMobilePassword] = useState(false);
   const [otp, setOtp] = useState("");
-
+  const [otpChallengeId, setOtpChallengeId] = useState("");
+  const [otpChannel, setOtpChannel] = useState<OtpChannel>("whatsapp");
+  const [otpCapabilities, setOtpCapabilities] = useState<OtpCapabilities | null>(null);
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [sent, setSent] = useState(false);
-
   const [busy, setBusy] = useState(false);
-
   const [message, setMessage] = useState("");
-
   const [messageType, setMessageType] = useState<"error" | "success">("error");
   const [darkMode, setDarkMode] = useState(true);
 
+  const requestedNext = searchParams.get("next");
+
   useEffect(() => {
-    try {
-      const savedTheme = window.localStorage.getItem("swamy-foods-login-theme");
-      if (savedTheme === "light") setDarkMode(false);
-      else if (savedTheme === "dark") setDarkMode(true);
-    } catch {
-      // Keep the default theme if browser storage is unavailable.
+    if (!initialized || loading || !roleResolved || !isAuthenticated || !role) {
+      return;
     }
+
+    if (role === "business_partner" && !isActive) {
+      router.replace("/partner");
+      return;
+    }
+
+    if (role === "admin" && !isActive) {
+      notify("Your administrator account is inactive. Please contact support.");
+      return;
+    }
+
+    const defaultDest = getDefaultRouteForRole(role, isActive);
+    const dest = sanitizeRedirectPath(
+      requestedNext,
+      role,
+      isActive,
+      defaultDest
+    );
+    router.replace(dest);
+  }, [
+    initialized,
+    loading,
+    roleResolved,
+    isAuthenticated,
+    role,
+    isActive,
+    requestedNext,
+    router,
+  ]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const savedTheme = window.localStorage.getItem("swamy-foods-login-theme");
+        if (savedTheme === "light") setDarkMode(false);
+        else if (savedTheme === "dark") setDarkMode(true);
+      } catch {
+        // Keep the default theme if browser storage is unavailable.
+      }
+    });
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/auth/otp/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.ok) return;
+        const caps: OtpCapabilities = {
+          whatsappAvailable: Boolean(data.whatsappAvailable),
+          smsConfigured: Boolean(data.smsConfigured),
+          smsLoginAvailable: Boolean(data.smsLoginAvailable),
+          preferredLoginChannel:
+            data.preferredLoginChannel === "sms" || data.preferredLoginChannel === "whatsapp"
+              ? data.preferredLoginChannel
+              : null,
+          smsStatusNotice: String(data.smsStatusNotice || ""),
+        };
+        setOtpCapabilities(caps);
+        if (caps.preferredLoginChannel) {
+          setOtpChannel(caps.preferredLoginChannel);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCooldown]);
 
   function toggleTheme() {
     setDarkMode((current) => {
@@ -106,95 +181,75 @@ export default function LoginPage() {
   }
 
   function notify(text: string, type: "error" | "success" = "error") {
-
     setMessage(text);
-
     setMessageType(type);
-
   }
 
   function cleanPhone(value: string) {
-
     const digits = value.replace(/\D/g, "");
-
     if (digits.startsWith("91") && digits.length === 12) {
-
       return `+${digits}`;
-
     }
-
     if (digits.length === 10) {
-
       return `+91${digits}`;
-
     }
-
     return value.trim().startsWith("+") ? value.trim() : `+${digits}`;
-
   }
 
   async function eventLogin(method: LoginMethod) {
+    const synced = await refreshAuth();
 
-    const { data, error } = await supabase.auth.getUser();
-
-    if (error || !data.user) {
-
+    if (!synced.authenticated) {
       await trackLoginEvent("login_failed", method, "user_verification_failed");
-
-      notify("Login verification failed. Please try again.");
-
+      notify(dict.errors.loginFailed);
       return;
-
     }
 
-    const { data: profile, error: profileError } = await supabase
-
-      .from("sf_profiles")
-
-      .select("role,is_active")
-
-      .eq("user_id", data.user.id)
-
-      .maybeSingle();
-
-    if (profileError || !profile || !profile.is_active) {
-
-      await trackLoginEvent(
-
-        "login_failed",
-
-        method,
-
-        "profile_inactive_or_unavailable"
-
-      );
-
-      await supabase.auth.signOut();
-
+    if (!synced.roleResolved || !synced.role) {
+      await trackLoginEvent("login_failed", method, "role_verification_failed");
       notify(
-
-        "మీ account active కాదు. Business Partner అయితే Partner Login ఉపయోగించి approval స్థితిని తనిఖీ చేయండి."
-
+        synced.profileError ||
+          "Could not verify your account role. Please try signing in again."
       );
-
       return;
+    }
 
+    if (synced.role === "business_partner" && !synced.isActive) {
+      await trackLoginEvent("login_failed", method, "partner_pending_approval");
+      notify(dict.partner.pendingApprovalNote);
+      return;
+    }
+
+    if (synced.role === "admin" && !synced.isActive) {
+      await trackLoginEvent("login_failed", method, "admin_inactive");
+      notify("Your administrator account is inactive. Please contact support.");
+      return;
     }
 
     await trackLoginEvent("login_success", method);
 
-    window.location.href =
+    // Non-blocking WhatsApp opt-in login alert & one-time referrer first-login check
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!data.session?.access_token) return;
+      void fetch("/api/auth/whatsapp-events", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
+        body: JSON.stringify({ action: "login_success" }),
+      }).catch(() => {});
+    });
 
-      profile.role === "admin"
+    const defaultDest = getDefaultRouteForRole(synced.role, synced.isActive);
+    const destination = sanitizeRedirectPath(
+      requestedNext,
+      synced.role,
+      synced.isActive,
+      defaultDest
+    );
 
-        ? "/admin"
-
-        : profile.role === "business_partner"
-
-          ? "/partner"
-
-          : "/account";
-
+    router.replace(destination);
   }
 
   async function emailLogin(e: FormEvent<HTMLFormElement>) {
@@ -231,7 +286,7 @@ export default function LoginPage() {
 
     } catch {
 
-      notify("Login సమయంలో సమస్య వచ్చింది. మళ్లీ ప్రయత్నించండి.");
+      notify(dict.errors.loginFailed);
 
     } finally {
 
@@ -241,156 +296,201 @@ export default function LoginPage() {
 
   }
 
-  async function sendOtp() {
-
+  async function mobilePasswordLogin(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     if (busy) return;
 
     const normalizedPhone = cleanPhone(phone);
-
-    if (!/^\+91\d{10}$/.test(normalizedPhone)) {
-
-      notify("దయచేసి సరైన 10 అంకెల భారతీయ మొబైల్ నంబర్ నమోదు చేయండి.");
-
+    if (!/^\+91[6-9]\d{9}$/.test(normalizedPhone)) {
+      notify(dict.errors.invalidPhone);
       return;
+    }
 
+    if (!mobilePassword) {
+      notify("Please enter your password.");
+      return;
     }
 
     setBusy(true);
-
     setMessage("");
 
     try {
+      const res = await fetch("/api/auth/login/mobile-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: normalizedPhone,
+          password: mobilePassword,
+          portal: "customer",
+        }),
+      });
+      const json = await res.json();
 
-      const { error } = await supabase.auth.signInWithOtp({
+      if (!res.ok || !json.ok || !json.session?.access_token || !json.session?.refresh_token) {
+        await trackLoginEvent("login_failed", "mobile_password", "authentication_failed");
+        notify(json.error || "Invalid mobile number or password.");
+        return;
+      }
 
-        phone: normalizedPhone,
-
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: json.session.access_token,
+        refresh_token: json.session.refresh_token,
       });
 
-      if (error) {
-
-        notify(error.message);
-
+      if (sessionError) {
+        await trackLoginEvent("login_failed", "mobile_password", "session_init_failed");
+        notify(sessionError.message || dict.errors.loginFailed);
         return;
+      }
 
+      await eventLogin("mobile_password");
+    } catch {
+      notify(dict.errors.loginFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendOtp() {
+    if (busy || otpCooldown > 0) return;
+
+    const normalizedPhone = cleanPhone(phone);
+    if (!/^\+91[6-9]\d{9}$/.test(normalizedPhone)) {
+      notify(dict.errors.invalidPhone);
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const res = await fetch("/api/auth/login/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "request_otp",
+          phone: normalizedPhone,
+          channel: otpChannel,
+          portal: "customer",
+        }),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json.ok) {
+        if (json.retryAfterSeconds) {
+          setOtpCooldown(Number(json.retryAfterSeconds));
+        }
+        notify(json.error || "Unable to send verification code.");
+        return;
       }
 
       setPhone(normalizedPhone);
-
+      setOtpChallengeId(String(json.challengeId || ""));
       setSent(true);
-
-      notify("OTP పంపించాం. మీ SMSలో వచ్చిన OTP నమోదు చేయండి.", "success");
-
+      setOtpCooldown(60);
+      notify(
+        json.message ||
+          (otpChannel === "sms"
+            ? "If an active account matches this number, a 6-digit SMS OTP has been queued."
+            : "If an active account matches this number, a 6-digit WhatsApp OTP has been queued."),
+        "success"
+      );
     } catch {
-
-      notify("OTP పంపడంలో సమస్య వచ్చింది. మళ్లీ ప్రయత్నించండి.");
-
+      notify(dict.errors.generic);
     } finally {
-
       setBusy(false);
-
     }
-
   }
 
   async function verifyOtp() {
-
     if (busy) return;
 
-    if (!/^\d{6}$/.test(otp.trim())) {
-
-      notify("దయచేసి 6 అంకెల OTP నమోదు చేయండి.");
-
+    const normalizedPhone = cleanPhone(phone);
+    if (!/^\+91[6-9]\d{9}$/.test(normalizedPhone)) {
+      notify(dict.errors.invalidPhone);
       return;
+    }
 
+    if (!/^\d{6}$/.test(otp.trim())) {
+      notify(dict.errors.invalidOtp);
+      return;
+    }
+
+    if (!otpChallengeId) {
+      notify("Please request an OTP first.");
+      return;
     }
 
     setBusy(true);
-
     setMessage("");
 
     try {
+      const res = await fetch("/api/auth/login/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_otp",
+          challengeId: otpChallengeId,
+          phone: normalizedPhone,
+          otp: otp.trim(),
+          portal: "customer",
+        }),
+      });
+      const json = await res.json();
 
-      const { error } = await supabase.auth.verifyOtp({
+      if (!res.ok || !json.ok || !json.session?.access_token || !json.session?.refresh_token) {
+        await trackLoginEvent("login_failed", "mobile_otp", "otp_verification_failed");
+        notify(json.error || dict.errors.invalidOtp);
+        return;
+      }
 
-        phone: cleanPhone(phone),
-
-        token: otp.trim(),
-
-        type: "sms",
-
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: json.session.access_token,
+        refresh_token: json.session.refresh_token,
       });
 
-      if (error) {
-
-        await trackLoginEvent(
-
-          "login_failed",
-
-          "mobile_otp",
-
-          "otp_verification_failed"
-
-        );
-
-        notify(error.message);
-
+      if (sessionError) {
+        await trackLoginEvent("login_failed", "mobile_otp", "session_init_failed");
+        notify(sessionError.message || dict.errors.loginFailed);
         return;
-
       }
 
       await eventLogin("mobile_otp");
-
     } catch {
-
-      notify("OTP verificationలో సమస్య వచ్చింది. మళ్లీ ప్రయత్నించండి.");
-
+      notify(dict.errors.invalidOtp);
     } finally {
-
       setBusy(false);
-
     }
-
   }
 
   async function googleLogin() {
-
     if (busy) return;
-
     setMessage("");
-
     setBusy(true);
 
     try {
+      const safeNext = sanitizeOAuthNextParam(requestedNext);
+      const callbackUrl = safeNext
+        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+            safeNext
+          )}`
+        : `${window.location.origin}/auth/callback`;
 
       const { error } = await supabase.auth.signInWithOAuth({
-
         provider: "google",
-
         options: {
-
-          redirectTo: `${window.location.origin}/auth/callback?next=/account`,
-
+          redirectTo: callbackUrl,
         },
-
       });
 
       if (error) {
-
         notify(error.message);
-
         setBusy(false);
-
       }
-
     } catch {
-
-      notify("Google Login ప్రారంభించలేకపోయాం. మళ్లీ ప్రయత్నించండి.");
-
+      notify(dict.errors.loginFailed);
       setBusy(false);
-
     }
-
   }
 
   return (
@@ -410,19 +510,20 @@ export default function LoginPage() {
         </Link>
 
         <div className="sf-header-actions">
+          <LanguageSelector variant="compact" />
           <button
             type="button"
             className="sf-theme-toggle"
             onClick={toggleTheme}
-            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={darkMode ? dict.common.lightMode : dict.common.darkMode}
             aria-pressed={!darkMode}
-            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            title={darkMode ? dict.common.lightMode : dict.common.darkMode}
           >
             <span className="sf-theme-toggle-icon" aria-hidden="true">{darkMode ? "☀" : "☾"}</span>
-            <span className="sf-theme-toggle-label">{darkMode ? "Light mode" : "Dark mode"}</span>
+            <span className="sf-theme-toggle-label">{darkMode ? dict.common.lightMode : dict.common.darkMode}</span>
           </button>
           <Link href="/shop" className="sf-explore">
-            Explore Shop <span>↗</span>
+            {dict.account.exploreShop} <span>↗</span>
           </Link>
         </div>
 
@@ -436,37 +537,33 @@ export default function LoginPage() {
 
             <span className="sf-dot" />
 
-            A TASTE OF TRADITION
+            {dict.auth.heroEyebrow}
 
           </div>
 
-          <p className="sf-heritage">AUTHENTIC MADUGULA HALWA</p>
+          <p className="sf-heritage">{dict.auth.heroHeritage}</p>
 
           <h1>
 
-            Tradition in
+            {dict.auth.heroHeadline1}
 
             <br />
 
-            Every Bite.
+            {dict.auth.heroHeadline2}
 
             <br />
 
-            <span>Sweetness in</span>
+            <span>{dict.auth.heroHeadline3}</span>
 
             <br />
 
-            <span>Every Moment.</span>
+            <span>{dict.auth.heroHeadline4}</span>
 
           </h1>
 
           <p className="sf-description">
 
-            Discover the authentic taste of Madugula Halwa, thoughtfully
-
-            prepared for family celebrations, special occasions and memorable
-
-            gifts.
+            {dict.auth.heroDescription}
 
           </p>
 
@@ -474,13 +571,13 @@ export default function LoginPage() {
 
             <Link href="/shop" className="sf-gold-button">
 
-              Explore Our Collection <span>→</span>
+              {dict.auth.exploreCollection} <span>→</span>
 
             </Link>
 
-            <Link href="/about" className="sf-story-button">
+            <Link href="/#our-story" className="sf-story-button">
 
-              Our Story
+              {dict.auth.ourStory}
 
             </Link>
 
@@ -492,9 +589,9 @@ export default function LoginPage() {
 
               <span>✿</span>
 
-              <strong>Traditional</strong>
+              <strong>{dict.auth.featureTraditional}</strong>
 
-              <small>Recipe</small>
+              <small>{dict.auth.featureRecipe}</small>
 
             </div>
 
@@ -502,9 +599,9 @@ export default function LoginPage() {
 
               <span>♧</span>
 
-              <strong>Carefully</strong>
+              <strong>{dict.auth.featureCarefully}</strong>
 
-              <small>Packed</small>
+              <small>{dict.auth.featurePacked}</small>
 
             </div>
 
@@ -512,9 +609,9 @@ export default function LoginPage() {
 
               <span>♙</span>
 
-              <strong>Perfect for</strong>
+              <strong>{dict.auth.featureGiftingLabel}</strong>
 
-              <small>Gifting</small>
+              <small>{dict.auth.featureGifting}</small>
 
             </div>
 
@@ -522,9 +619,9 @@ export default function LoginPage() {
 
               <span>♧</span>
 
-              <strong>Pan India</strong>
+              <strong>{dict.auth.featurePanIndia}</strong>
 
-              <small>Delivery</small>
+              <small>{dict.auth.featureDelivery}</small>
 
             </div>
 
@@ -536,9 +633,9 @@ export default function LoginPage() {
 
             <div>
 
-              <strong>A taste of home, in every box.</strong>
+              <strong>{dict.auth.heroBottomTitle}</strong>
 
-              <small>Made for sharing. Remembered for its taste.</small>
+              <small>{dict.auth.heroBottomSubtitle}</small>
 
             </div>
 
@@ -553,14 +650,14 @@ export default function LoginPage() {
           <div className="sf-card-heading">
 
             <div className="sf-logo-mark">
-              <img src="/swamy-foods-logo.png" alt="Swamy Foods" />
+              <img src="/swamy-foods-logo.png" alt={dict.common.brandName} />
             </div>
 
-            <p className="sf-card-kicker">MADUGULA HALWA</p>
+            <p className="sf-card-kicker">{dict.common.brandSubName}</p>
 
-            <h2>Welcome Back</h2>
+            <h2>{dict.auth.welcomeBack}</h2>
 
-            <p>Sign in to your Swamy Foods account</p>
+            <p>{dict.auth.signInSubtitle}</p>
 
           </div>
 
@@ -572,9 +669,9 @@ export default function LoginPage() {
 
               <span>
 
-                <strong>Customer Login</strong>
+                <strong>{dict.auth.customerLogin}</strong>
 
-                <small>Buy Products</small>
+                <small>{dict.auth.buyProducts}</small>
 
               </span>
 
@@ -586,9 +683,9 @@ export default function LoginPage() {
 
               <span>
 
-                <strong>Business Partner</strong>
+                <strong>{dict.auth.businessPartner}</strong>
 
-                <small>Sell With Us</small>
+                <small>{dict.auth.sellWithUs}</small>
 
               </span>
 
@@ -598,11 +695,11 @@ export default function LoginPage() {
 
           <div className="sf-benefits">
 
-            <span><b>✓</b> Order Madugula Halwa online</span>
+            <span><b>✓</b> {dict.auth.benefit1}</span>
 
-            <span><b>✓</b> Access your orders and addresses</span>
+            <span><b>✓</b> {dict.auth.benefit2}</span>
 
-            <span><b>✓</b> Get offers and discounts</span>
+            <span><b>✓</b> {dict.auth.benefit3}</span>
 
           </div>
 
@@ -624,7 +721,7 @@ export default function LoginPage() {
 
             >
 
-              <span>▯</span> Mobile Number
+              <span>▯</span> {dict.auth.mobileTab}
 
             </button>
 
@@ -644,279 +741,348 @@ export default function LoginPage() {
 
             >
 
-              <span>✉</span> Email Address
+              <span>✉</span> {dict.auth.emailTab}
 
             </button>
 
           </div>
 
           {mode === "mobile" ? (
-
-            <form
-
-              className="sf-form"
-
-              onSubmit={(e) => {
-
-                e.preventDefault();
-
-                if (sent) void verifyOtp();
-
-                else void sendOtp();
-
-              }}
-
-            >
-
-              <div className="sf-label-row">
-
-                <label htmlFor="sf-phone">Mobile Number</label>
-
-                <span>{sent ? "Enter the OTP sent to you" : "Login with OTP"}</span>
-
+            <div className="sf-mobile-panel">
+              {/* Clear segmented switcher between Password Login and OTP Login */}
+              <div
+                className="sf-mobile-subtabs"
+                role="tablist"
+                aria-label="Mobile login method"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileAuthMode === "password"}
+                  className={mobileAuthMode === "password" ? "selected" : ""}
+                  onClick={() => {
+                    setMobileAuthMode("password");
+                    setMessage("");
+                  }}
+                >
+                  Login with Password
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileAuthMode === "otp"}
+                  className={mobileAuthMode === "otp" ? "selected" : ""}
+                  onClick={() => {
+                    setMobileAuthMode("otp");
+                    setMessage("");
+                  }}
+                >
+                  Login with OTP
+                </button>
               </div>
 
-              <div className="sf-input-wrap">
+              {mobileAuthMode === "password" ? (
+                <form className="sf-form" onSubmit={mobilePasswordLogin}>
+                  <div className="sf-label-row">
+                    <label htmlFor="sf-phone">{dict.auth.mobileLabel}</label>
+                    <span>Registered mobile number</span>
+                  </div>
 
-                <span className="sf-country" aria-label="India country code">
-                  <span className="sf-flag" role="img" aria-label="India flag">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <b>+91</b>
-                </span>
+                  <div className="sf-input-wrap">
+                    <span className="sf-country" aria-label="India country code">
+                      <span className="sf-flag" role="img" aria-label="India flag">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <b>+91</b>
+                    </span>
 
-                <input
+                    <input
+                      id="sf-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      placeholder={dict.auth.mobilePlaceholder}
+                      value={phone.replace(/^\+91/, "")}
+                      onChange={(e) => {
+                        setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                        setSent(false);
+                        setOtp("");
+                        setOtpChallengeId("");
+                      }}
+                      disabled={busy}
+                      required
+                    />
+                  </div>
 
-                  id="sf-phone"
+                  <div className="sf-label-row sf-password-label">
+                    <label htmlFor="sf-mobile-password">{dict.auth.passwordLabel}</label>
+                  </div>
 
-                  type="tel"
+                  <div className="sf-input-wrap">
+                    <span className="sf-input-icon" aria-hidden="true">
+                      🔒
+                    </span>
 
-                  inputMode="numeric"
+                    <input
+                      id="sf-mobile-password"
+                      type={showMobilePassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      placeholder={dict.auth.passwordPlaceholder}
+                      value={mobilePassword}
+                      onChange={(e) => setMobilePassword(e.target.value)}
+                      disabled={busy}
+                      required
+                    />
 
-                  autoComplete="tel-national"
+                    <button
+                      type="button"
+                      className="sf-change"
+                      aria-label={
+                        showMobilePassword
+                          ? dict.auth.hidePassword
+                          : dict.auth.showPassword
+                      }
+                      aria-pressed={showMobilePassword}
+                      onClick={() => setShowMobilePassword((v) => !v)}
+                    >
+                      {showMobilePassword
+                        ? dict.auth.hidePassword
+                        : dict.auth.showPassword}
+                    </button>
+                  </div>
 
-                  placeholder="Enter your 10-digit mobile number"
+                  {/* Forgot Password link directly below password field */}
+                  <div className="sf-forgot-row">
+                    <Link href="/forgot-password" className="sf-forgot-link">
+                      {dict.auth.forgotPassword}
+                    </Link>
+                  </div>
 
-                  value={phone.replace(/^\+91/, "")}
-
-                  onChange={(e) => {
-
-                    setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
-
-                    setSent(false);
-
-                    setOtp("");
-
+                  <button className="sf-primary-button" type="submit" disabled={busy}>
+                    {busy ? dict.auth.pleaseWait : "Login"}
+                    <span>→</span>
+                  </button>
+                </form>
+              ) : (
+                <form
+                  className="sf-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (sent) void verifyOtp();
+                    else void sendOtp();
                   }}
+                >
+                  <div className="sf-label-row">
+                    <label htmlFor="sf-phone-otp">{dict.auth.mobileLabel}</label>
+                    <span>
+                      {sent ? "Enter 6-digit verification code" : "One-time code sign in"}
+                    </span>
+                  </div>
 
-                  disabled={sent || busy}
+                  <div className="sf-input-wrap">
+                    <span className="sf-country" aria-label="India country code">
+                      <span className="sf-flag" role="img" aria-label="India flag">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <b>+91</b>
+                    </span>
 
-                  required
+                    <input
+                      id="sf-phone-otp"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      placeholder={dict.auth.mobilePlaceholder}
+                      value={phone.replace(/^\+91/, "")}
+                      onChange={(e) => {
+                        setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                        setSent(false);
+                        setOtp("");
+                        setOtpChallengeId("");
+                      }}
+                      disabled={sent || busy}
+                      required
+                    />
 
-                />
+                    {sent && (
+                      <button
+                        type="button"
+                        className="sf-change"
+                        onClick={() => {
+                          setSent(false);
+                          setOtp("");
+                          setOtpChallengeId("");
+                          setMessage("");
+                        }}
+                      >
+                        {dict.auth.changePhone}
+                      </button>
+                    )}
+                  </div>
 
-                {sent && (
+                  {!sent && (
+                    <div className="sf-otp-channel-wrap">
+                      <div className="sf-otp-channel-row" role="radiogroup" aria-label="OTP delivery channel">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={otpChannel === "whatsapp"}
+                          className={otpChannel === "whatsapp" ? "selected" : ""}
+                          onClick={() => {
+                            setOtpChannel("whatsapp");
+                            setMessage("");
+                          }}
+                        >
+                          WhatsApp OTP
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={otpChannel === "sms"}
+                          className={otpChannel === "sms" ? "selected" : ""}
+                          onClick={() => {
+                            setOtpChannel("sms");
+                            setMessage("");
+                          }}
+                        >
+                          SMS OTP
+                        </button>
+                      </div>
+                      {otpChannel === "sms" &&
+                        otpCapabilities &&
+                        !otpCapabilities.smsLoginAvailable && (
+                          <p className="sf-otp-channel-hint">
+                            SMS OTP awaits official MSGINFO SMS &amp; TRAI DLT setup. Use WhatsApp OTP or Login with Password.
+                          </p>
+                        )}
+                    </div>
+                  )}
+
+                  {sent && (
+                    <label className="sf-otp-label" htmlFor="sf-otp">
+                      {dict.auth.otpLabel}
+                      <input
+                        id="sf-otp"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        placeholder={dict.auth.otpPlaceholder}
+                        value={otp}
+                        onChange={(e) =>
+                          setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                        }
+                        required
+                      />
+                    </label>
+                  )}
 
                   <button
-
-                    type="button"
-
-                    className="sf-change"
-
-                    onClick={() => {
-
-                      setSent(false);
-
-                      setOtp("");
-
-                      setMessage("");
-
-                    }}
-
+                    className="sf-primary-button"
+                    type="submit"
+                    disabled={
+                      busy ||
+                      (!sent && otpCooldown > 0) ||
+                      (!sent &&
+                        otpChannel === "sms" &&
+                        Boolean(otpCapabilities && !otpCapabilities.smsLoginAvailable))
+                    }
                   >
-
-                    Change
-
+                    {busy
+                      ? dict.auth.pleaseWait
+                      : sent
+                        ? "Verify & Login"
+                        : otpCooldown > 0
+                          ? `Wait ${otpCooldown}s`
+                          : dict.auth.sendOtp}
+                    <span>→</span>
                   </button>
 
-                )}
-
-              </div>
-
-              {sent && (
-
-                <label className="sf-otp-label" htmlFor="sf-otp">
-
-                  6-digit OTP
-
-                  <input
-
-                    id="sf-otp"
-
-                    inputMode="numeric"
-
-                    autoComplete="one-time-code"
-
-                    maxLength={6}
-
-                    placeholder="Enter OTP"
-
-                    value={otp}
-
-                    onChange={(e) =>
-
-                      setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-
-                    }
-
-                    required
-
-                  />
-
-                </label>
-
+                  {sent && (
+                    <button
+                      type="button"
+                      className="sf-resend"
+                      disabled={busy || otpCooldown > 0}
+                      onClick={() => {
+                        setOtp("");
+                        setMessage("");
+                        void sendOtp();
+                      }}
+                    >
+                      {otpCooldown > 0
+                        ? `Resend OTP in ${otpCooldown}s`
+                        : dict.auth.resendOtp}
+                    </button>
+                  )}
+                </form>
               )}
-
-              <button className="sf-primary-button" type="submit" disabled={busy}>
-
-                {busy
-
-                  ? "Please wait..."
-
-                  : sent
-
-                    ? "Verify OTP and Login"
-
-                    : "Send OTP"}
-
-                <span>→</span>
-
-              </button>
-
-              {sent && (
-
-                <button
-
-                  type="button"
-
-                  className="sf-resend"
-
-                  disabled={busy}
-
-                  onClick={() => {
-
-                    setSent(false);
-
-                    setOtp("");
-
-                    setMessage("");
-
-                    void sendOtp();
-
-                  }}
-
-                >
-
-                  Resend OTP
-
-                </button>
-
-              )}
-
-            </form>
-
+            </div>
           ) : (
-
             <form className="sf-form" onSubmit={emailLogin}>
-
               <label className="sf-field-label" htmlFor="sf-email">
-
-                Email Address
-
+                {dict.auth.emailLabel}
               </label>
 
               <div className="sf-input-wrap">
-
                 <span className="sf-input-icon">✉</span>
 
                 <input
-
                   id="sf-email"
-
                   type="email"
-
                   autoComplete="username"
-
-                  placeholder="you@example.com"
-
+                  placeholder={dict.auth.emailPlaceholder}
                   value={email}
-
                   onChange={(e) => setEmail(e.target.value)}
-
                   required
-
                 />
-
               </div>
 
               <div className="sf-label-row sf-password-label">
-
-                <label htmlFor="sf-password">Password</label>
-
-                <Link href="/forgot-password">Forgot password?</Link>
-
+                <label htmlFor="sf-password">{dict.auth.passwordLabel}</label>
               </div>
 
               <div className="sf-input-wrap">
-
-                <span className="sf-input-icon">♙</span>
+                <span className="sf-input-icon" aria-hidden="true">
+                  🔒
+                </span>
 
                 <input
-
                   id="sf-password"
-
                   type={showPassword ? "text" : "password"}
-
                   autoComplete="current-password"
-
-                  placeholder="Enter your password"
-
+                  placeholder={dict.auth.passwordPlaceholder}
                   value={password}
-
                   onChange={(e) => setPassword(e.target.value)}
-
                   required
-
                 />
 
                 <button
-
                   type="button"
-
                   className="sf-change"
-
+                  aria-label={
+                    showPassword ? dict.auth.hidePassword : dict.auth.showPassword
+                  }
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword((v) => !v)}
-
                 >
-
-                  {showPassword ? "Hide" : "Show"}
-
+                  {showPassword ? dict.auth.hidePassword : dict.auth.showPassword}
                 </button>
+              </div>
 
+              <div className="sf-forgot-row">
+                <Link href="/forgot-password" className="sf-forgot-link">
+                  {dict.auth.forgotPassword}
+                </Link>
               </div>
 
               <button className="sf-primary-button" type="submit" disabled={busy}>
-
-                {busy ? "Please wait..." : "Login with Email"}
-
+                {busy ? dict.auth.pleaseWait : dict.auth.loginWithEmail}
                 <span>→</span>
-
               </button>
-
             </form>
-
           )}
 
           {message && (
@@ -937,7 +1103,7 @@ export default function LoginPage() {
 
           )}
 
-          <div className="sf-divider"><span>OR CONTINUE WITH</span></div>
+          <div className="sf-divider"><span>{dict.auth.orContinueWith}</span></div>
 
           <button
 
@@ -960,7 +1126,7 @@ export default function LoginPage() {
               </svg>
             </span>
 
-            <strong>Continue with Google</strong>
+            <strong>{dict.auth.continueWithGoogle}</strong>
 
             <span className="sf-chevron">›</span>
 
@@ -972,16 +1138,21 @@ export default function LoginPage() {
 
             <div className="sf-create-copy">
 
-              <strong>New to Swamy Foods?</strong>
+              <strong>{dict.auth.newToSwamy}</strong>
 
-              <p>Create a customer account to start ordering.</p>
+              <p>{dict.auth.createAccountPrompt}</p>
 
             </div>
 
-            <Link href="/register" className="sf-create-link">
-
-              Create Account <span>→</span>
-
+            <Link
+              href={
+                requestedNext
+                  ? `/register?next=${encodeURIComponent(requestedNext)}`
+                  : "/register"
+              }
+              className="sf-create-link"
+            >
+              {dict.auth.createAccountButton} <span>→</span>
             </Link>
 
           </div>
@@ -994,9 +1165,9 @@ export default function LoginPage() {
 
               <div>
 
-                <strong>For Business Partners</strong>
+                <strong>{dict.auth.forBusinessPartners}</strong>
 
-                <small>Sellers, distributors and bulk buyers</small>
+                <small>{dict.auth.partnerSubtitle}</small>
 
               </div>
 
@@ -1006,13 +1177,13 @@ export default function LoginPage() {
 
               <Link href="/partner-login" className="sf-partner-login">
 
-                Partner Login <span>→</span>
+                {dict.auth.partnerLogin} <span>→</span>
 
               </Link>
 
               <Link href="/partner-register" className="sf-partner-signup">
 
-                Partner Signup <span>→</span>
+                {dict.auth.partnerSignup} <span>→</span>
 
               </Link>
 
@@ -1022,7 +1193,7 @@ export default function LoginPage() {
 
           <p className="sf-security-note">
 
-            🔒 Secure sign-in · Your account is protected
+            {dict.auth.securityNote}
 
           </p>
 
@@ -1032,11 +1203,11 @@ export default function LoginPage() {
 
       <footer className="sf-footer">
 
-        <span>SWAMY FOODS</span>
+        <span>{dict.common.brandName}</span>
 
-        <span>Authentic Madugula Halwa</span>
+        <span>{dict.auth.heroHeritage}</span>
 
-        <Link href="/">Back to Home ↗</Link>
+        <Link href="/">{dict.common.backToHome} ↗</Link>
 
       </footer>
 
@@ -1787,7 +1958,103 @@ export default function LoginPage() {
 
         }
 
-        .sf-form { margin-top: 17px; }
+        .sf-mobile-panel {
+          margin-top: 12px;
+        }
+
+        .sf-mobile-subtabs {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 6px;
+          padding: 3px;
+          border-radius: 11px;
+          border: 1px solid #e4e1d6;
+          background: #f6f4ec;
+        }
+
+        .sf-mobile-subtabs button {
+          min-height: 34px;
+          border: 0;
+          border-radius: 8px;
+          background: transparent;
+          color: #556159;
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: background .2s, color .2s, box-shadow .2s;
+        }
+
+        .sf-mobile-subtabs button.selected {
+          background: #07583f;
+          color: #fff;
+          box-shadow: 0 2px 6px rgba(7, 88, 63, .18);
+        }
+
+        .sf-forgot-row {
+          display: flex;
+          justify-content: flex-end;
+          margin-top: 8px;
+        }
+
+        .sf-forgot-link {
+          color: #08714e;
+          font-size: 11px;
+          font-weight: 700;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+
+        .sf-forgot-link:hover {
+          color: #044731;
+        }
+
+        .sf-otp-channel-wrap {
+          margin-top: 10px;
+        }
+
+        .sf-otp-channel-row {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 6px;
+        }
+
+        .sf-otp-channel-row button {
+          min-height: 32px;
+          border: 1px solid #dcd9ce;
+          border-radius: 9px;
+          background: #faf9f4;
+          color: #4b5a51;
+          font-size: 10.5px;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: border-color .2s, background .2s, color .2s;
+        }
+
+        .sf-otp-channel-row button.selected {
+          border-color: #08714e;
+          background: #eaf5ef;
+          color: #07583f;
+        }
+
+        .sf-otp-channel-hint {
+          margin: 8px 0 0;
+          padding: 8px 10px;
+          border: 1px solid #f0dfb4;
+          border-radius: 9px;
+          background: #fff9eb;
+          color: #79451a;
+          font-size: 10.5px;
+          line-height: 1.45;
+        }
+
+        .sf-resend:disabled {
+          opacity: .5;
+          cursor: not-allowed;
+        }
+
+        .sf-form { margin-top: 15px; }
 
         .sf-label-row {
 
@@ -3120,4 +3387,18 @@ export default function LoginPage() {
 
   );
 
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="grid min-h-screen place-items-center bg-[#063e2c] text-white">
+          <p>Loading…</p>
+        </main>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
+  );
 }

@@ -1,0 +1,1595 @@
+\\# SWAMY FOODS — COMPLETE PRODUCTION-READY E-COMMERCE PLATFORM\
+\
+\
+\
+\\## ROLE\
+\
+\
+\
+Act as a Principal E-commerce Software Architect, Senior Next.js Engineer, Supabase Database Architect, Razorpay Payment Integration Specialist, Shiprocket Logistics Engineer, Security Engineer, QA Automation Engineer and UI/UX Designer.\
+\
+\
+\
+Your task is to transform my existing SWAMY FOODS website into a complete, secure, scalable, professional Indian e-commerce platform.\
+\
+\
+\
+This is an existing working project. Do not create a new project or replace the existing architecture unnecessarily.\
+\
+\
+\
+\\## 1. EXISTING PROJECT DETAILS\
+\
+\
+\
+Website: [https\://www\.swamyfoods.co.in]\(https\://www\.swamyfoods.co.in)\
+\
+\
+\
+Project: SWAMY FOODS — Madugula Halwa\
+\
+\
+\
+Technology:\
+\
+\\- Next.js 16 App Router\
+\
+\\- TypeScript\
+\
+\\- Tailwind CSS\
+\
+\\- Supabase PostgreSQL\
+\
+\\- Supabase Authentication\
+\
+\\- Razorpay LIVE Payments\
+\
+\\- Shiprocket LIVE Shipping\
+\
+\\- Vercel Production Deployment\
+\
+\\- GitHub main branch\
+\
+\
+\
+Preserve existing working features:\
+\
+\\- Home page\
+\
+\\- Product listing\
+\
+\\- Product detail pages\
+\
+\\- Buy Now\
+\
+\\- Add to Cart\
+\
+\\- Checkout\
+\
+\\- Saved customer addresses\
+\
+\\- New address creation\
+\
+\\- State and district selection\
+\
+\\- PIN code validation\
+\
+\\- Existing product variants\
+\
+\\- Existing Admin functionality\
+\
+\\- Existing customer accounts and orders\
+\
+\
+\
+IMPORTANT: I am not a professional programmer. Make all changes yourself in the existing project. Do not give me incomplete code snippets or instructions to manually modify multiple small sections.\
+\
+\
+\
+\\## 2. STRICT DEVELOPMENT RULES\
+\
+\
+\
+Before implementation:\
+\
+\
+\
+1\\. Inspect the entire existing project.\
+\
+2\\. Inspect every API route, server action, database migration, Supabase table, column, index, foreign key, trigger, RLS policy and permission.\
+\
+3\\. Inspect Razorpay and Shiprocket integrations.\
+\
+4\\. Identify existing working functionality.\
+\
+5\\. Identify incomplete features, bugs, security vulnerabilities and duplicate logic.\
+\
+6\\. Compare application code with actual Production database requirements.\
+\
+7\\. Never assume a database column, table, policy or function exists.\
+\
+8\\. Never create duplicate tables, indexes, columns, RPC functions or policies.\
+\
+9\\. Never delete or overwrite existing customer, product, address, order or payment data.\
+\
+10\\. Preserve backward compatibility wherever possible.\
+\
+\
+\
+Do not disable security to make functionality work.\
+\
+\
+\
+Do not use mock data, fake payment success, fake shipping rates, simulated refunds or hardcoded production fallbacks.\
+\
+\
+\
+\\## 3. COMPLETE CUSTOMER E-COMMERCE EXPERIENCE\
+\
+\
+\
+Build and verify:\
+\
+\
+\
+\\- Professional homepage\
+\
+\\- Product categories\
+\
+\\- Product search\
+\
+\\- Product filters\
+\
+\\- Product sorting\
+\
+\\- Product details\
+\
+\\- Product images and gallery\
+\
+\\- Product weight selection\
+\
+\\- Packaging selection\
+\
+\\- Quantity selection\
+\
+\\- Stock availability\
+\
+\\- Out-of-stock indicators\
+\
+\\- Add to cart\
+\
+\\- Buy now\
+\
+\\- Cart quantity updates\
+\
+\\- Remove from cart\
+\
+\\- Saved addresses\
+\
+\\- Multiple addresses\
+\
+\\- Default address\
+\
+\\- PIN code validation\
+\
+\\- Delivery availability\
+\
+\\- Shipping charges\
+\
+\\- Coupon application\
+\
+\\- Discount calculation\
+\
+\\- Order summary\
+\
+\\- Secure checkout\
+\
+\\- Payment status\
+\
+\\- Order confirmation\
+\
+\\- Order tracking\
+\
+\\- Invoice download\
+\
+\\- Order history\
+\
+\\- Customer cancellation\
+\
+\\- Refund status\
+\
+\\- Customer profile\
+\
+\\- Mobile responsive design\
+\
+\
+\
+All displayed totals must be calculated and verified server-side. Never trust client-submitted prices, discounts, shipping fees or payment amounts.\
+\
+\
+\
+\\## 4. COMPLETE PRODUCT MANAGEMENT\
+\
+\
+\
+Admin must be able to:\
+\
+\
+\
+\\- Add products\
+\
+\\- Edit products\
+\
+\\- Delete or archive products safely\
+\
+\\- Activate/deactivate products\
+\
+\\- Show/hide products\
+\
+\\- Mark products as featured\
+\
+\\- Manage product categories\
+\
+\\- Upload product images\
+\
+\\- Manage product descriptions\
+\
+\\- Set MRP\
+\
+\\- Set selling price\
+\
+\\- Set discount price\
+\
+\\- Manage stock quantity\
+\
+\\- Enable/disable accepting orders\
+\
+\\- Mark out of stock\
+\
+\\- Manage product weight\
+\
+\\- Manage package weight\
+\
+\\- Manage dimensions\
+\
+\\- Manage product variants\
+\
+\\- Manage gift packaging\
+\
+\\- Set minimum and maximum order quantity\
+\
+\\- View low-stock alerts\
+\
+\
+\
+Support existing Madugula Halwa products:\
+\
+\
+\
+1\\. Normal Halwa\
+\
+2\\. Kaju Halwa\
+\
+3\\. Badam Halwa\
+\
+4\\. Mixed Dry Fruits Halwa\
+\
+5\\. Organic Bellam Halwa\
+\
+\
+\
+Support weights:\
+\
+250g, 500g, 750g, 1kg and additional weights configurable by Admin.\
+\
+\
+\
+Do not hardcode product prices throughout the application. Admin-managed product data must be the source of truth.\
+\
+\
+\
+\\## 5. ADVANCED COUPON MANAGEMENT\
+\
+\
+\
+Create a complete Admin Coupon Management system.\
+\
+\
+\
+Admin can:\
+\
+\
+\
+\\- Create coupons\
+\
+\\- Edit coupons\
+\
+\\- Delete or archive coupons\
+\
+\\- Activate/deactivate coupons\
+\
+\\- Set coupon start and expiry dates\
+\
+\\- Set discount percentage\
+\
+\\- Set fixed discounts\
+\
+\\- Set maximum discount\
+\
+\\- Set minimum order amount\
+\
+\\- Set maximum usage count\
+\
+\\- Set usage per customer\
+\
+\\- Set total campaign limit\
+\
+\\- Restrict coupons to selected products\
+\
+\\- Restrict coupons to selected categories\
+\
+\\- Restrict coupons by weight\
+\
+\\- Restrict coupons to new customers\
+\
+\\- Restrict coupons by minimum quantity or total weight\
+\
+\\- Set first-order-only conditions\
+\
+\\- Enable/disable automatic coupon display\
+\
+\\- Create customer-specific coupons\
+\
+\\- Create public promotional coupons\
+\
+\\- Create referral coupons\
+\
+\\- View coupon usage and performance\
+\
+\
+\
+All coupon conditions must be validated server-side.\
+\
+\
+\
+Prevent:\
+\
+\\- Coupon reuse beyond allowed limits\
+\
+\\- Multiple accounts bypassing eligibility where reasonably detectable\
+\
+\\- Concurrent coupon overuse\
+\
+\\- Applying expired coupons\
+\
+\\- Applying disabled coupons\
+\
+\\- Applying coupons to excluded products\
+\
+\\- Client-side discount manipulation\
+\
+\
+\
+Use database transactions or atomic RPC logic to reserve and redeem coupons safely.\
+\
+\
+\
+\\### SPECIAL WELCOME COUPON\
+\
+\
+\
+Create a campaign with:\
+\
+\
+\
+Coupon code: MADUGLA\
+\
+\
+\
+Discount: 10%\
+\
+\
+\
+Eligibility:\
+\
+\\- Customer must be newly registered.\
+\
+\\- Customer must meet the campaign's 5 kg minimum eligible Madugula Halwa order requirement.\
+\
+\\- Only eligible customers should see this coupon.\
+\
+\\- The coupon must not appear for existing customers who do not qualify.\
+\
+\\- It must not apply to orders below the required 5 kg.\
+\
+\\- Admin can activate or deactivate this campaign.\
+\
+\\- Admin can change the discount percentage.\
+\
+\\- Admin can change the minimum eligible weight.\
+\
+\\- Admin can set expiry dates and usage limits.\
+\
+\\- Admin can select eligible Madugula Halwa products.\
+\
+\\- Admin can see how many customers viewed, applied and redeemed the coupon.\
+\
+\
+\
+Clarify the meaning of 5 kg: calculate the total eligible product weight multiplied by ordered quantity, using validated product weight data. Do not calculate using the number of packages alone.\
+\
+\
+\
+A newly registered account must not automatically qualify if it is not genuinely eligible under the configured campaign rules.\
+\
+\
+\
+Coupon visibility, eligibility and discount validation must all be server-side.\
+\
+\
+\
+\\### MORE PROMOTIONAL CAMPAIGNS\
+\
+\
+\
+Support different campaigns, such as:\
+\
+\
+\
+\\- Welcome offer\
+\
+\\- First order discount\
+\
+\\- Festival offers\
+\
+\\- Diwali offers\
+\
+\\- Sankranti offers\
+\
+\\- Bulk purchase discounts\
+\
+\\- 5 kg special offers\
+\
+\\- Free shipping offers\
+\
+\\- Product-specific discounts\
+\
+\\- Category-specific discounts\
+\
+\\- Limited-time offers\
+\
+\\- Customer loyalty coupons\
+\
+\\- Referral coupons\
+\
+\
+\
+Every campaign must be independently manageable through Admin ON/OFF controls.\
+\
+\
+\
+\\## 6. ADVANCED OFFER MANAGEMENT\
+\
+\
+\
+Create an Admin Offers Dashboard.\
+\
+\
+\
+Admin can:\
+\
+\
+\
+\\- Create offers\
+\
+\\- Edit offers\
+\
+\\- Activate/deactivate offers\
+\
+\\- Schedule offers\
+\
+\\- Set campaign start/end dates\
+\
+\\- Select eligible products\
+\
+\\- Select eligible categories\
+\
+\\- Set discount type\
+\
+\\- Set offer priority\
+\
+\\- Set usage restrictions\
+\
+\\- Configure offer banners\
+\
+\\- Configure homepage promotions\
+\
+\\- Configure promotional messages\
+\
+\\- Set offer visibility\
+\
+\\- View offer performance\
+\
+\
+\
+Provide clear rules for combining product discounts, coupon discounts and shipping discounts.\
+\
+\
+\
+Prevent unintended stacking of multiple discounts.\
+\
+\
+\
+Show customers the actual savings and final payable amount before payment.\
+\
+\
+\
+\\## 7. RAZORPAY LIVE PAYMENT SYSTEM\
+\
+\
+\
+Use the existing Razorpay integration.\
+\
+\
+\
+Verify:\
+\
+\\- Server-side Razorpay order creation\
+\
+\\- Correct amount in paise\
+\
+\\- Currency INR\
+\
+\\- Correct order ownership\
+\
+\\- Razorpay signature verification\
+\
+\\- Webhook signature verification\
+\
+\\- Duplicate webhook protection\
+\
+\\- Payment status reconciliation\
+\
+\\- Failed payment handling\
+\
+\\- Captured payment handling\
+\
+\\- Pending payment handling\
+\
+\\- Network timeout handling\
+\
+\\- Payment retry handling\
+\
+\\- Duplicate payment prevention\
+\
+\\- Payment-to-order consistency\
+\
+\
+\
+Never mark an order paid based only on the frontend callback.\
+\
+\
+\
+Only trusted server-side verification and authenticated webhook/reconciliation logic can confirm payment.\
+\
+\
+\
+Maintain an auditable payment history.\
+\
+\
+\
+Never store Razorpay secrets in frontend code, public environment variables or database plaintext fields.\
+\
+\
+\
+\\## 8. AUTOMATIC REFUND MANAGEMENT\
+\
+\
+\
+Implement a reliable Razorpay Refund Management System.\
+\
+\
+\
+\\### Scenario A: Payment successful but order creation fails\
+\
+\
+\
+If payment is captured but the order cannot be successfully created or confirmed:\
+\
+\
+\
+1\\. Detect the failure.\
+\
+2\\. Record the payment and failure reason.\
+\
+3\\. Automatically initiate a Razorpay refund when the payment is eligible.\
+\
+4\\. Use an idempotent refund request.\
+\
+5\\. Prevent duplicate refunds.\
+\
+6\\. Store Razorpay refund ID.\
+\
+7\\. Track refund status through webhooks and reconciliation.\
+\
+8\\. Show the customer the refund status.\
+\
+9\\. Alert Admin about the failure.\
+\
+\
+\
+Never show a false refund success message before Razorpay confirms the refund status.\
+\
+\
+\
+\\### Scenario B: Customer cancels before dispatch\
+\
+\
+\
+If a customer pays successfully and cancels before dispatch:\
+\
+\
+\
+1\\. Verify order ownership.\
+\
+2\\. Verify payment status.\
+\
+3\\. Verify the order has not been dispatched.\
+\
+4\\. Check cancellation eligibility.\
+\
+5\\. Cancel the order transactionally.\
+\
+6\\. Release reserved inventory safely.\
+\
+7\\. Initiate the appropriate Razorpay refund.\
+\
+8\\. Save refund ID and refund status.\
+\
+9\\. Notify the customer.\
+\
+10\\. Update the Admin dashboard.\
+\
+\
+\
+\\### Scenario C: Refund failures\
+\
+\
+\
+If Razorpay refund initiation fails:\
+\
+\
+\
+\\- Keep the refund request in a retryable state.\
+\
+\\- Record the error.\
+\
+\\- Never create multiple refunds.\
+\
+\\- Retry safely with idempotency.\
+\
+\\- Alert Admin.\
+\
+\\- Allow authorized Admin intervention.\
+\
+\
+\
+\\### Refund restrictions\
+\
+\
+\
+\\- No automatic cancellation after dispatch unless Admin-approved return/refund policy permits it.\
+\
+\\- Prevent refunding more than the captured amount.\
+\
+\\- Support partial refunds where allowed.\
+\
+\\- Maintain complete refund audit logs.\
+\
+\\- Use webhook verification and periodic reconciliation.\
+\
+\\- Never assume a refund is complete merely because the API request was accepted.\
+\
+\
+\
+Display realistic refund status and expected timelines based on Razorpay's confirmed response. Do not promise instant bank credit.\
+\
+\
+\
+\\## 9. SHIPROCKET LIVE SHIPPING\
+\
+\
+\
+Use actual Shiprocket LIVE API responses.\
+\
+\
+\
+Implement:\
+\
+\\- PIN code serviceability\
+\
+\\- Live courier availability\
+\
+\\- Live shipping rates\
+\
+\\- Chargeable weight\
+\
+\\- Volumetric weight\
+\
+\\- Package dimensions\
+\
+\\- Package weight\
+\
+\\- Multiple product package calculation\
+\
+\\- Gift packaging weight\
+\
+\\- Courier selection\
+\
+\\- Shipping charge calculation\
+\
+\\- Shipping order creation\
+\
+\\- AWB generation\
+\
+\\- Pickup scheduling\
+\
+\\- Shipment tracking\
+\
+\\- Delivery status\
+\
+\\- Failed delivery handling\
+\
+\\- Return-to-origin tracking\
+\
+\
+\
+Shipping must be calculated server-side.\
+\
+\
+\
+Do not use fake courier rates in Production.\
+\
+\
+\
+If Shiprocket is unavailable:\
+\
+\\- Do not silently use fake rates.\
+\
+\\- Display a clear checkout error or a verified Admin-configured fallback.\
+\
+\\- Never charge a customer an unverified shipping amount.\
+\
+\
+\
+Ensure the shipping amount paid by the customer matches the verified shipping quote and final order record.\
+\
+\
+\
+\\## 10. ADMIN DASHBOARD\
+\
+\
+\
+Build a complete Admin Control Center.\
+\
+\
+\
+Admin must manage:\
+\
+\
+\
+1\\. Products\
+\
+2\\. Categories\
+\
+3\\. Stock\
+\
+4\\. Orders\
+\
+5\\. Payments\
+\
+6\\. Refunds\
+\
+7\\. Coupons\
+\
+8\\. Offers\
+\
+9\\. Customers\
+\
+10\\. Customer addresses\
+\
+11\\. Shipping settings\
+\
+12\\. Shiprocket configuration\
+\
+13\\. Delivery charges\
+\
+14\\. Gift packaging\
+\
+15\\. Invoices\
+\
+16\\. Homepage banners\
+\
+17\\. Website content\
+\
+18\\. Notifications\
+\
+19\\. Reviews\
+\
+20\\. Seller/Partner management\
+\
+21\\. Reports\
+\
+22\\. Analytics\
+\
+23\\. Security logs\
+\
+24\\. Website settings\
+\
+\
+\
+Provide individual ON/OFF controls wherever a feature or campaign is configurable.\
+\
+\
+\
+Do not allow a disabled campaign to be applied through a manually entered coupon code.\
+\
+\
+\
+Require appropriate Admin authorization for sensitive operations.\
+\
+\
+\
+Record who changed critical settings and when.\
+\
+\
+\
+\\## 11. ORDER MANAGEMENT\
+\
+\
+\
+Implement complete order lifecycle:\
+\
+\
+\
+\\- Pending payment\
+\
+\\- Payment failed\
+\
+\\- Paid\
+\
+\\- Confirmed\
+\
+\\- Processing\
+\
+\\- Packed\
+\
+\\- Ready to ship\
+\
+\\- Shipped\
+\
+\\- Out for delivery\
+\
+\\- Delivered\
+\
+\\- Cancellation requested\
+\
+\\- Cancelled\
+\
+\\- Refund pending\
+\
+\\- Partially refunded\
+\
+\\- Refunded\
+\
+\\- Return requested\
+\
+\\- Returned\
+\
+\
+\
+Status changes must follow valid transitions.\
+\
+\
+\
+Prevent unauthorized status changes.\
+\
+\
+\
+Do not mark an order dispatched until valid shipping information exists.\
+\
+\
+\
+Keep an immutable order/payment event history.\
+\
+\
+\
+\\## 12. CUSTOMER NOTIFICATIONS\
+\
+\
+\
+Implement:\
+\
+\\- Order confirmation\
+\
+\\- Payment confirmation\
+\
+\\- Payment failure\
+\
+\\- Cancellation confirmation\
+\
+\\- Refund initiated\
+\
+\\- Refund completed\
+\
+\\- Shipment created\
+\
+\\- AWB generated\
+\
+\\- Out for delivery\
+\
+\\- Delivered\
+\
+\
+\
+Use the notification providers already available in the project or propose a properly integrated provider.\
+\
+\
+\
+Do not pretend an email, SMS or WhatsApp notification was sent if no provider confirmed it.\
+\
+\
+\
+Admin should be able to manage notification settings.\
+\
+\
+\
+\\## 13. INVOICES AND REPORTS\
+\
+\
+\
+Implement professional GST-compatible invoice structure where applicable.\
+\
+\
+\
+Include:\
+\
+\\- Invoice number\
+\
+\\- Order number\
+\
+\\- Customer details\
+\
+\\- Product details\
+\
+\\- Quantity and weight\
+\
+\\- Price\
+\
+\\- Discounts\
+\
+\\- Shipping\
+\
+\\- Applicable tax breakdown\
+\
+\\- Total amount\
+\
+\\- Payment information\
+\
+\\- Business information\
+\
+\
+\
+Do not invent GSTIN or tax details. Use verified business settings and applicable tax rules.\
+\
+\
+\
+Provide downloadable invoices.\
+\
+\
+\
+Admin reports:\
+\
+\\- Daily sales\
+\
+\\- Monthly sales\
+\
+\\- Product sales\
+\
+\\- Category sales\
+\
+\\- Coupon usage\
+\
+\\- Offer performance\
+\
+\\- Refund reports\
+\
+\\- Payment reports\
+\
+\\- Shipping expenses\
+\
+\\- Order cancellations\
+\
+\\- Stock reports\
+\
+\\- Customer reports\
+\
+\
+\
+\\## 14. SECURITY REQUIREMENTS\
+\
+\
+\
+Treat security as a mandatory requirement.\
+\
+\
+\
+Implement and verify:\
+\
+\\- Correct Supabase RLS\
+\
+\\- Least-privilege database permissions\
+\
+\\- Secure Admin authorization\
+\
+\\- Secure Partner authorization\
+\
+\\- Server-only service-role access\
+\
+\\- Input validation\
+\
+\\- SQL injection protection\
+\
+\\- XSS protection\
+\
+\\- CSRF protections where applicable\
+\
+\\- Rate limiting\
+\
+\\- Authentication checks\
+\
+\\- Secure session handling\
+\
+\\- Webhook signature verification\
+\
+\\- Payment signature verification\
+\
+\\- Idempotency\
+\
+\\- Atomic order creation\
+\
+\\- Atomic inventory updates\
+\
+\\- Coupon concurrency protection\
+\
+\\- Refund concurrency protection\
+\
+\\- Audit logging\
+\
+\\- Sensitive data protection\
+\
+\\- Secure error handling\
+\
+\\- Secret management\
+\
+\
+\
+Never expose:\
+\
+\\- Supabase service-role key\
+\
+\\- Razorpay secrets\
+\
+\\- Shiprocket credentials\
+\
+\\- Webhook secrets\
+\
+\\- Internal tokens\
+\
+\\- Customer private data\
+\
+\
+\
+Never weaken RLS or grant public unrestricted access to solve application errors.\
+\
+\
+\
+Do not use service-role credentials as a substitute for proper authorization.\
+\
+\
+\
+\\## 15. DATABASE AND MIGRATION SAFETY\
+\
+\
+\
+Before writing SQL:\
+\
+\\- Compare every required table with actual Production schema.\
+\
+\\- Check columns and data types.\
+\
+\\- Check unique constraints.\
+\
+\\- Check indexes.\
+\
+\\- Check foreign keys.\
+\
+\\- Check RLS and policies.\
+\
+\\- Check grants.\
+\
+\\- Check existing RPC overloads.\
+\
+\\- Check triggers.\
+\
+\\- Check existing order and address structures.\
+\
+\
+\
+Migrations must be:\
+\
+\\- Additive wherever possible\
+\
+\\- Idempotent\
+\
+\\- Compatible with existing data\
+\
+\\- Safe to retry\
+\
+\\- Explicitly documented\
+\
+\\- Tested against a copy/staging database first\
+\
+\
+\
+Do not drop existing tables, columns, indexes or policies without a proven requirement and explicit approval.\
+\
+\
+\
+Do not execute Production SQL automatically.\
+\
+\
+\
+Prepare a separate migration plan with exact execution order, rollback strategy and validation queries.\
+\
+\
+\
+\\## 16. UI/UX QUALITY\
+\
+\
+\
+Design a modern Indian sweets e-commerce experience.\
+\
+\
+\
+Brand: SWAMY FOODS\
+\
+\
+\
+Product focus: Madugula Halwa.\
+\
+\
+\
+Requirements:\
+\
+\\- Professional premium design\
+\
+\\- Mobile-first layout\
+\
+\\- Fast loading\
+\
+\\- Responsive desktop and mobile\
+\
+\\- Clear product images\
+\
+\\- Easy weight selection\
+\
+\\- Clear pricing and savings\
+\
+\\- Attractive offer banners\
+\
+\\- Clean checkout\
+\
+\\- Accessible buttons and forms\
+\
+\\- Consistent design system\
+\
+\\- No broken links\
+\
+\\- No placeholder content\
+\
+\\- No fake testimonials\
+\
+\\- No fake ratings\
+\
+\\- No unnecessary popups\
+\
+\
+\
+Customer should understand the product, price, delivery charge, discount and final payable amount before making payment.\
+\
+\
+\
+\\## 17. AUTOMATED TESTING — MANDATORY\
+\
+\
+\
+Do not claim the project is ready just because it compiles.\
+\
+\
+\
+Create and run comprehensive tests for:\
+\
+\
+\
+A. Authentication\
+\
+\\- Registration\
+\
+\\- Login\
+\
+\\- Logout\
+\
+\\- Session expiry\
+\
+\\- Admin authorization\
+\
+\\- Partner authorization\
+\
+\
+\
+B. Products\
+\
+\\- Product visibility\
+\
+\\- Product stock\
+\
+\\- Variant selection\
+\
+\\- Weight calculation\
+\
+\\- Quantity validation\
+\
+\
+\
+C. Coupons\
+\
+\\- Valid coupon\
+\
+\\- Invalid coupon\
+\
+\\- Expired coupon\
+\
+\\- Disabled coupon\
+\
+\\- First-time customer eligibility\
+\
+\\- MADUGLA 5 kg condition\
+\
+\\- 10% discount calculation\
+\
+\\- Usage limits\
+\
+\\- Concurrent coupon redemption\
+\
+\
+\
+D. Checkout\
+\
+\\- Address validation\
+\
+\\- PIN code validation\
+\
+\\- Stock validation\
+\
+\\- Shipping quote validation\
+\
+\\- Price consistency\
+\
+\\- Coupon calculation\
+\
+\\- Duplicate checkout prevention\
+\
+\
+\
+E. Payments\
+\
+\\- Successful payment\
+\
+\\- Failed payment\
+\
+\\- Invalid signature\
+\
+\\- Duplicate webhook\
+\
+\\- Payment timeout\
+\
+\\- Payment captured but order creation failed\
+\
+\\- Payment reconciliation\
+\
+\
+\
+F. Refunds\
+\
+\\- Customer cancellation before dispatch\
+\
+\\- Cancellation after dispatch\
+\
+\\- Duplicate refund request\
+\
+\\- Partial refund\
+\
+\\- Failed refund request\
+\
+\\- Refund webhook\
+\
+\\- Refund reconciliation\
+\
+\
+\
+G. Shipping\
+\
+\\- Valid PIN code\
+\
+\\- Invalid PIN code\
+\
+\\- Shiprocket API failure\
+\
+\\- Live rate validation\
+\
+\\- Weight calculation\
+\
+\\- Dimension validation\
+\
+\\- AWB generation\
+\
+\\- Tracking updates\
+\
+\
+\
+H. Admin\
+\
+\\- Product management\
+\
+\\- Coupon ON/OFF\
+\
+\\- Offer ON/OFF\
+\
+\\- Refund management\
+\
+\\- Order management\
+\
+\\- Unauthorized access attempts\
+\
+\
+\
+I. Security\
+\
+\\- RLS enforcement\
+\
+\\- Public access restrictions\
+\
+\\- Privilege escalation\
+\
+\\- IDOR\
+\
+\\- Cross-customer order access\
+\
+\\- Cross-customer address access\
+\
+\\- Secret exposure\
+\
+\\- Webhook forgery\
+\
+\\- Payment manipulation\
+\
+\\- Coupon manipulation\
+\
+\
+\
+Run:\
+\
+\\- TypeScript checks\
+\
+\\- ESLint\
+\
+\\- Production build\
+\
+\\- Unit tests\
+\
+\\- Integration tests\
+\
+\\- API tests\
+\
+\\- Database migration tests\
+\
+\\- End-to-end tests\
+\
+\
+\
+Use a safe staging environment and Razorpay test mode for payment scenarios. Never run fake payments or destructive test cases against real Production customer data.\
+\
+\
+\
+\\## 18. FAILURE RECOVERY AND MONITORING\
+\
+\
+\
+Implement:\
+\
+\\- Structured application logs\
+\
+\\- Payment event logs\
+\
+\\- Refund event logs\
+\
+\\- Shipping event logs\
+\
+\\- Error monitoring\
+\
+\\- Retry queues where needed\
+\
+\\- Idempotent background jobs\
+\
+\\- Failed webhook recovery\
+\
+\\- Payment reconciliation\
+\
+\\- Refund reconciliation\
+\
+\\- Order reconciliation\
+\
+\\- Inventory consistency checks\
+\
+\
+\
+Important operations must be recoverable after a server crash, timeout or network interruption.\
+\
+\
+\
+\\## 19. FINAL DELIVERY REQUIREMENTS\
+\
+\
+\
+Work through the complete project systematically.\
+\
+\
+\
+Do not stop after creating a UI or writing database migrations.\
+\
+\
+\
+Do not mark a feature complete until its relevant tests pass.\
+\
+\
+\
+For every feature report:\
+\
+\\- Files changed\
+\
+\\- Database changes required\
+\
+\\- API changes\
+\
+\\- Security checks\
+\
+\\- Tests performed\
+\
+\\- Test results\
+\
+\\- Remaining limitations\
+\
+\
+\
+Maintain all existing working functionality.\
+\
+\
+\
+If a requirement cannot be safely implemented because credentials, provider access, business information or Production schema evidence are missing, identify the exact blocker instead of inventing a solution.\
+\
+\
+\
+\\### IMPORTANT EXECUTION BOUNDARIES\
+\
+\
+\
+You are authorized to inspect and implement changes in the existing project workspace.\
+\
+\
+\
+However:\
+\
+\\- Do not execute SQL against Production.\
+\
+\\- Do not delete or modify Production customer data.\
+\
+\\- Do not push to GitHub.\
+\
+\\- Do not deploy to Vercel.\
+\
+\\- Do not change LIVE Razorpay or Shiprocket settings.\
+\
+\\- Do not initiate real payments or refunds.\
+\
+\
+\
+Prepare all required code, tests, migration files and deployment instructions.\
+\
+\
+\
+Ask for my explicit approval before any Production database migration, GitHub push, LIVE payment/refund operation or deployment.\
+\
+\
+\
+\\## FINAL OBJECTIVE\
+\
+\
+\
+Deliver a complete, reliable SWAMY FOODS e-commerce system where:\
+\
+\
+\
+\\- Customers can browse and purchase Madugula Halwa easily.\
+\
+\\- Admin can manage every product, offer and coupon.\
+\
+\\- Eligible new customers can receive the MADUGLA 10% offer after meeting the 5 kg condition.\
+\
+\\- All campaign ON/OFF controls work.\
+\
+\\- Customer payments are securely verified.\
+\
+\\- Failed order/payment workflows are recoverable.\
+\
+\\- Eligible pre-dispatch cancellations trigger safe automatic refunds.\
+\
+\\- Shiprocket shipping and tracking work with verified live data.\
+\
+\\- Customer orders, addresses, invoices and refunds remain consistent.\
+\
+\\- Existing customer data and working website features are preserved.\
+\
+\
+\
+Prioritize correctness, security, financial accuracy, data integrity and verified end-to-end functionality over speed.\
+\
+\
+\
+Never claim 100% completion without evidence. Give me an honest final production-readiness report with PASS, FAIL and NOT TESTED status for every major module.&#x20;\
+\
+\### SPECIAL WELCOME COUPON\
+\
+Coupon Display Name: MADUGULA HALWA\
+\
+\
+\
+Coupon Code: MADUGULA HALWA\
+\
+\
+\
+Discount: 10%\
+\
+\
+\
+Eligibility:\
+\
+\- Newly registered customers only.\
+\- Minimum eligible Madugula Halwa order weight: 5 KG.\
+\- Show this coupon only to eligible customers.\
+\- Hide it from customers who do not qualify.\
+\- Validate eligibility securely on the server.\
+\- Admin can ON/OFF the coupon.\
+\- Admin can change discount percentage, minimum weight, expiry date and usage limits.\
+\- Admin can view coupon usage and redemption reports.\
+\
+IMPORTANT:\\\
+Use the exact spelling "MADUGULA HALWA" everywhere in the customer-facing coupon name and display.\
+\
+\
+\
+Do not use "MADUGULA" anywhere.\
+\
+\
+\
+If the payment gateway or coupon-code validation does not accept spaces, use the internal code \`MADUGULAHALWA\` while displaying the customer-facing name as \`MADUGULA HALWA\`.

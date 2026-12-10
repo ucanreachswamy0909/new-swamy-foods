@@ -1,76 +1,93 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
 
 const pages = [
   {
     no: "01",
     section: "ప్రథమ అధ్యాయము",
     englishTitle: "The Heritage of Madugula Halwa",
+    hindiTitle: "माडुगुला हलवा की विरासत",
     title: "మాడుగుల హల్వా వైభవము",
     te: "ఆంధ్రప్రదేశ్‌లోని విశాఖపట్నం ప్రాంతంతో అనుబంధం కలిగిన మాడుగుల హల్వా, తన ప్రత్యేకమైన రంగు, చిక్కదనం, మధురమైన రుచితో ప్రసిద్ధి చెందింది. తరతరాలుగా తీపి వంటకాల అభిమానులను ఆకర్షించిన ఈ ప్రత్యేకమైన స్వీట్, మన ప్రాంతపు ఆహార సంస్కృతిలో ఒక గుర్తింపు పొందిన భాగం.",
     en: "Madugula Halwa is a distinctive traditional sweet associated with the Madugula region of Andhra Pradesh. Known for its rich colour, dense texture and memorable sweetness, it has earned a special place in the region's culinary heritage.",
+    hi: "आंध्र प्रदेश के माडुगुला क्षेत्र से जुड़ा माडुगुला हलवा अपने गहरे रंग, अनूठे स्वाद और लाजवाब बनावट के लिए प्रसिद्ध है। पीढ़ियों से यह पारंपरिक मिठाई भारत की पाक विरासत में एक विशिष्ट स्थान रखती है।",
   },
   {
     no: "02",
     section: "ద్వితీయ అధ్యాయము",
     englishTitle: "A Story Traced to Around 1890",
+    hindiTitle: "लगभग 1890 ई. की मधुर कथा",
     title: "పూర్వకాలపు మధుర చరిత్ర",
     te: "ప్రచురిత వార్తా కథనాల ప్రకారం, మాడుగుల హల్వా ఆవిర్భావం సుమారు 1890 సంవత్సరానికి ఆపాదించబడింది. ఈ చరిత్రలో దంగేటి ధర్మారావు పేరు ప్రస్తావించబడుతుంది. స్థానికంగా ప్రారంభమైన ఈ తీపి వంటకం కాలక్రమేణా మాడుగుల ప్రాంతానికి గుర్తింపుగా మారింది.",
     en: "Published accounts trace the origins of Madugula Halwa to around 1890 and mention Dangeti Dharma Rao in its early history. What began as a local sweet gradually became a recognised speciality associated with Madugula.",
+    hi: "प्रकाशित लेखों के अनुसार माडुगुला हलवे की शुरुआत लगभग 1890 में हुई थी और इसके शुरुआती इतिहास में दंगेटी धर्माराव का नाम मिलता है। स्थानीय स्तर पर शुरू हुई यह मिठाई धीरे-धीरे माडुगुला की पहचान बन गई।",
   },
   {
     no: "03",
     section: "తృతీయ అధ్యాయము",
     englishTitle: "The Identity of a Region",
+    hindiTitle: "एक क्षेत्र की विशिष्ट पहचान",
     title: "మాడుగుల పేరుతో ముడిపడిన వారసత్వము",
     te: "మన దేశంలో ఎన్నో ప్రాంతాలు వాటి ప్రత్యేకమైన వంటకాల ద్వారా గుర్తింపు పొందాయి. మాడుగుల హల్వా కూడా అటువంటి ప్రత్యేకత కలిగిన తీపి పదార్థం. స్థానిక సంస్కృతి, వ్యాపార సంప్రదాయాలు, కుటుంబ జ్ఞాపకాలు కలిసి ఒక వంటకానికి ప్రత్యేకమైన గుర్తింపును అందిస్తాయి.",
     en: "Across India, many regions are recognised through their distinctive foods. Madugula Halwa is one such speciality. Local culture, traditional trade and family memories contribute to a food's identity and help preserve its connection with a particular region.",
+    hi: "भारत भर में कई क्षेत्र अपने विशिष्ट व्यंजनों से पहचाने जाते हैं। माडुगुला हलवा भी ऐसी ही एक विशेष मिठाई है, जिसकी स्थानीय संस्कृति और पारिवारिक परंपराओं से गहरी जड़ें जुड़ी हैं।",
   },
   {
     no: "04",
     section: "చతుర్థ అధ్యాయము",
     englishTitle: "The Art of Preparation",
+    hindiTitle: "पाक कला की साधना",
     title: "ఓపికతో రూపుదిద్దుకునే కళ",
     te: "సంప్రదాయ హల్వా తయారీలో పదార్థాల ఎంపిక, మిశ్రమాన్ని సిద్ధం చేయడం, వేడిని నియంత్రించడం, నిరంతరం కలపడం వంటి అంశాలకు ప్రాధాన్యం ఉంటుంది. సరైన చిక్కదనం, రంగు, మెరుపు రావడంలో తయారీ విధానం కీలక పాత్ర పోషిస్తుంది. ప్రతి తయారీదారుడి అనుభవం, పదార్థాల నిష్పత్తులు, తయారీ పద్ధతులు భిన్నంగా ఉండవచ్చు.",
     en: "Traditional halwa-making places importance on ingredient selection, blending, heat control and continuous stirring. The preparation method influences the sweet's colour, consistency and glossy finish. Techniques and ingredient proportions may differ from one maker to another.",
+    hi: "पारंपरिक हलवा बनाने में सामग्री का चुनाव, धीमी आंच और लगातार चलाने की कला सबसे महत्वपूर्ण है। यही विधि हलवे को उसका सुनहरा-भूरा रंग और चमकदार रूप देती है।",
   },
   {
     no: "05",
     section: "పంచమ అధ్యాయము",
     englishTitle: "Colour, Texture and Taste",
+    hindiTitle: "रंग, बनावट और अद्वितीय स्वाद",
     title: "రంగు, చిక్కదనము, మధుర రుచులు",
     te: "మాడుగుల హల్వా ప్రత్యేకత దాని గాఢమైన గోధుమరంగు, మెరుస్తున్న ఉపరితలం, చిక్కని ఆకృతిలో కనిపిస్తుంది. కొన్ని రకాలలో జీడిపప్పు, బాదం వంటి డ్రై ఫ్రూట్స్ కూడా ఉపయోగిస్తారు. పదార్థాల ఎంపిక, తయారీ విధానం ఆధారంగా రుచి, ఆకృతి మారవచ్చు.",
     en: "Madugula Halwa is recognised for its deep amber-brown colour, glossy surface and rich texture. Some varieties include cashews, almonds or other dry fruits. Taste and consistency depend on the ingredients and the maker's preparation method.",
+    hi: "माडुगुला हलवा अपने गहरे सुनहरे-भूरे रंग, चमकदार सतह और मुलायम बनावट के लिए जाना जाता है। कई किस्मों में काजू, बादाम और चुनिंदा सूखे मेवे भी मिलाए जाते हैं।",
   },
   {
     no: "06",
     section: "షష్ఠ అధ్యాయము",
     englishTitle: "Traditional and Contemporary Varieties",
+    hindiTitle: "पारंपरिक एवं विशेष किस्में",
     title: "విభిన్న రుచుల సమాహారము",
     te: "సంప్రదాయ హల్వాతో పాటు, జీడిపప్పు హల్వా, బాదం హల్వా, మిక్స్‌డ్ డ్రై ఫ్రూట్స్ హల్వా వంటి రకాలు కూడా అందుబాటులో ఉండవచ్చు. బెల్లంతో తయారుచేసే ప్రత్యేక రకాలు కూడా కొన్ని చోట్ల కనిపిస్తాయి. స్వామీ ఫుడ్స్‌లో ప్రస్తుతం అందుబాటులో ఉన్న ఉత్పత్తుల వివరాలను షాప్ విభాగంలో పరిశీలించవచ్చు.",
     en: "Alongside traditional halwa, varieties may include cashew, almond and mixed dry-fruit halwa. Special versions made with jaggery are also available from some makers. Visit the Swamy Foods shop to explore the products currently offered.",
+    hi: "पारंपरिक हलवे के साथ-साथ काजू हलवा, बादाम हलवा, मिक्स्ड ड्राई फ्रूट्स हलवा और ऑर्गेनिक गुड़ हलवा जैसी किस्में भी उपलब्ध हैं। इन्हें आप हमारे शॉप पेज पर देख सकते हैं।",
   },
   {
     no: "07",
     section: "సప్తమ అధ్యాయము",
     englishTitle: "A Sweetness Shared with Loved Ones",
+    hindiTitle: "अपनों के साथ मिठास की सौगात",
     title: "పండుగలలో తీపి కానుక",
     te: "పండుగలు, కుటుంబ వేడుకలు, శుభకార్యాలు, ఆత్మీయుల కలయికల్లో తీపి పదార్థాలకు ప్రత్యేకమైన స్థానం ఉంటుంది. చక్కగా ప్యాక్ చేసిన హల్వా బాక్స్ కుటుంబ సభ్యులకు, స్నేహితులకు, అతిథులకు అందించగల అందమైన కానుక. సంప్రదాయ రుచులను పంచుకోవడం ద్వారా ప్రత్యేక సందర్భాలకు మధురమైన జ్ఞాపకాలను జోడించవచ్చు.",
     en: "Sweets have a special place in festivals, family gatherings, celebrations and visits with loved ones. A neatly packed box of halwa can make a thoughtful gift for family, friends and guests, adding a traditional touch to special occasions.",
+    hi: "त्योहारों, पारिवारिक समारोहों और शुभ अवसरों में मिठाइयों का विशेष महत्व है। खूबसूरती से पैक किया गया माडुगुला हलवे का गिफ्ट बॉक्स अपनों के लिए एक यादगार उपहार बनता है।",
   },
   {
     no: "08",
     section: "అష్టమ అధ్యాయము",
     englishTitle: "Swamy Foods — A Taste of Tradition",
+    hindiTitle: "स्वामी फूड्स — परंपरा का स्वाद",
     title: "సంప్రదాయ రుచిని మీ ఇంటికి",
     te: "మాడుగుల హల్వా చరిత్రను తెలుసుకున్న మీరు, స్వామీ ఫుడ్స్‌లో అందుబాటులో ఉన్న హల్వా రకాలు, బరువులు, ప్యాకేజింగ్ ఎంపికలను పరిశీలించండి. కుటుంబానికి, స్నేహితులకు లేదా ప్రత్యేక సందర్భాలకు సరిపోయే ఉత్పత్తిని ఎంచుకోండి. మాడుగుల హల్వా ప్రత్యేకతను మీ ఆత్మీయులతో పంచుకుంటూ, మన సంప్రదాయ తీపి వారసత్వాన్ని ముందుకు తీసుకెళ్లండి.",
     en: "Having discovered the story of Madugula Halwa, explore the varieties, pack sizes and packaging options available at Swamy Foods. Choose a product for your family, friends or a special occasion and share the sweetness of Andhra's culinary heritage.",
+    hi: "माडुगुला हलवे के इतिहास को जानने के बाद, स्वामी फूड्स पर उपलब्ध विभिन्न स्वादों, पैक आकारों और पैकेजिंग विकल्पों को देखें और अपने घर पर इस परंपरा का आनंद लें।",
   },
 ];
 
 export default function MadugulaHalwaBook() {
+  const { locale, dict, t } = useLanguage();
   const [current, setCurrent] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [turn, setTurn] = useState(0);
@@ -100,15 +117,19 @@ export default function MadugulaHalwaBook() {
   }
 
   const page = pages[current];
+  const secondaryText = locale === "hi" ? page.hi : page.en;
+  const secondaryTitle = locale === "hi" ? page.hindiTitle : page.englishTitle;
+  const secondaryHeading =
+    locale === "hi" ? "हिन्दी विवरण" : "ENGLISH TRANSLATION";
 
   return (
-    <section className="grandham" id="madugula-hal﻿wa-heritage">
+    <section className="grandham" id="madugula-halwa-heritage">
       <header className="grandham-heading">
         <span className="grandham-overline">
           ॥ శ్రీ ॥ SWAMY FOODS ॥ శ్రీ ॥
         </span>
-        <h2>మాడుగుల హల్వా చరిత్ర</h2>
-        <p>The Heritage of Madugula Halwa</p>
+        <h2>{dict.home.heritageBookTitle}</h2>
+        <p>{dict.home.heritageBookSubtitle}</p>
         <div className="heading-ornament">❦ ❧ ❦</div>
       </header>
 
@@ -128,24 +149,22 @@ export default function MadugulaHalwaBook() {
             <div className="halwa-frame">
               <img
                 src="/madugula-halwa-original.png"
-                alt="మాడుగుల హల్వా — సంప్రదాయ హల్వా"
+                alt={dict.common.brandSubName}
                 className="halwa-image"
               />
             </div>
 
-            <p className="cover-small">
-              ఆంధ్రదేశపు మధుర వారసత్వము
-            </p>
+            <p className="cover-small">{dict.home.heritageBookCoverSmall}</p>
 
-            <h3>మాడుగుల హల్వా</h3>
+            <h3>{dict.common.brandSubName}</h3>
 
             <p className="cover-english">
-              THE ANCIENT SWEET TRADITION
+              {dict.home.heritageBookCoverEnglish}
             </p>
 
             <div className="cover-seal">❦</div>
 
-            <p className="cover-language">తెలుగు · ENGLISH</p>
+            <p className="cover-language">తెలుగు · ENGLISH · हिन्दी</p>
 
             <div className="cover-ornament bottom-ornament">
               ❧ ❦ ❧ ❦ ❧
@@ -167,14 +186,14 @@ export default function MadugulaHalwaBook() {
 
             <div className="leaf-inner">
               <div className="leaf-topline">
-                <span>॥ మాడుగుల హల్వా చరిత్ర ॥</span>
+                <span>॥ {dict.home.heritageBookTitle} ॥</span>
                 <span>{page.no} / 08</span>
               </div>
 
               <div className="leaf-title-area">
                 <span className="chapter-label">{page.section}</span>
                 <h3>{page.title}</h3>
-                <p className="leaf-english-title">{page.englishTitle}</p>
+                <p className="leaf-english-title">{secondaryTitle}</p>
                 <div className="leaf-divider">✦</div>
               </div>
 
@@ -184,12 +203,12 @@ export default function MadugulaHalwaBook() {
               </div>
 
               <div className="leaf-text english-text">
-                <span className="language-heading">ENGLISH TRANSLATION</span>
-                <p>{page.en}</p>
+                <span className="language-heading">{secondaryHeading}</span>
+                <p>{secondaryText}</p>
               </div>
 
               <div className="leaf-footer">
-                <span>❦ సంప్రదాయమే సంపద ❦</span>
+                <span>❦ {dict.home.heritageBookMotto} ❦</span>
                 <span>SWAMY FOODS</span>
               </div>
             </div>
@@ -197,13 +216,13 @@ export default function MadugulaHalwaBook() {
         </div>
       </div>
 
-      <nav className="grandham-controls" aria-label="గ్రంథం పేజీలు">
+      <nav className="grandham-controls" aria-label={dict.home.heritageBookSubtitle}>
         <button
           type="button"
           className="leaf-button"
           onClick={previous}
         >
-          ❮ వెనుకటి పుట
+          ❮ {dict.home.heritageBookPrev}
         </button>
 
         <div className="leaf-dots">
@@ -213,7 +232,10 @@ export default function MadugulaHalwaBook() {
               type="button"
               onClick={() => goTo(index)}
               className={current === index ? "selected" : ""}
-              aria-label={`పుట ${index + 1}`}
+              aria-label={t(dict.home.heritageBookPagePrefix, {
+                current: index + 1,
+                total: pages.length,
+              })}
               aria-current={current === index ? "page" : undefined}
             />
           ))}
@@ -224,7 +246,7 @@ export default function MadugulaHalwaBook() {
           className="leaf-button main-button"
           onClick={next}
         >
-          తరువాతి పుట ❯
+          {dict.home.heritageBookNext} ❯
         </button>
       </nav>
 
@@ -234,20 +256,19 @@ export default function MadugulaHalwaBook() {
           className="auto-button"
           onClick={() => setAutoPlay((value) => !value)}
         >
-          {autoPlay ? "Ⅱ పుటల మార్పు ఆపండి" : "▶ స్వయంచాలక పఠనం"}
+          {autoPlay
+            ? `Ⅱ ${dict.home.heritageBookAutoStop}`
+            : `▶ ${dict.home.heritageBookAutoStart}`}
         </button>
         <span>
-          పుట {current + 1} / {pages.length}
+          {t(dict.home.heritageBookPagePrefix, {
+            current: current + 1,
+            total: pages.length,
+          })}
         </span>
       </div>
 
-      <p className="grandham-note">
-        చరిత్రకు సంబంధించిన వివరాలు ప్రచురిత కథనాల ఆధారంగా సంక్షిప్తంగా
-        అందించబడ్డాయి. తయారీ విధానాలు తయారీదారులను బట్టి మారవచ్చు.
-        <br />
-        Historical details are summarised from published accounts; preparation
-        methods may vary by maker.
-      </p>
+      <p className="grandham-note">{dict.home.heritageBookNote}</p>
 
       <style jsx>{`
         .grandham {

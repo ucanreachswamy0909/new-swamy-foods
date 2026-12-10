@@ -4,6 +4,7 @@ import { useCart } from "@/hooks/useCart";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
 
 type Product = {
   id: string;
@@ -17,13 +18,26 @@ type Product = {
   category_name?: string | null;
   category_slug?: string | null;
   product_type?: string | null;
+  owner_id?: string | null;
+  seller_name?: string | null;
+  is_partner_product?: boolean;
+  approval_status?: string | null;
+  sf_weight_grams?: number | null;
+  sf_halwa_type?: string | null;
+  sf_packaging?: string | null;
+  sf_mrp?: number | null;
+  sf_ingredients?: string | null;
+  sf_product_info?: string | null;
+  sf_packaging_details?: string | null;
+  sf_shipping_info?: string | null;
+  sf_translations?: Record<string, unknown> | null;
 };
 
 const FAVORITES_KEY = "swamyfoods-favorites";
 
 /**
- * Only the currently approved Madugula Halwa collection
- * is allowed to be purchased.
+ * Approved Madugula Halwa collection and Admin-approved Business Partner
+ * marketplace products are allowed to be purchased.
  */
 function isMadugulaHalwaProduct(product: Product): boolean {
   const values = [
@@ -49,7 +63,19 @@ function isMadugulaHalwaProduct(product: Product): boolean {
     "organic bellam",
   ];
 
-  return approvedTerms.some((term) => text.includes(term));
+  if (approvedTerms.some((term) => text.includes(term))) {
+    return true;
+  }
+
+  const isPartnerOwned =
+    Boolean(product.owner_id && String(product.owner_id).trim()) ||
+    product.is_partner_product === true;
+  if (!isPartnerOwned) return false;
+
+  const approval = String(product.approval_status || "approved")
+    .trim()
+    .toLowerCase();
+  return approval === "approved";
 }
 
 async function track(event_type: string, product: Product) {
@@ -133,33 +159,24 @@ function HeartIcon({ filled }: { filled: boolean }) {
   );
 }
 
-export default function ProductCard({ product }: { product: Product }) {
+export default function ProductCard({
+  product,
+  ratingSummary,
+}: {
+  product: Product;
+  ratingSummary?: { average: number; count: number } | null;
+}) {
   const { addToCart } = useCart();
+  const { dict, formatCurrency, translateProduct, translateWeight } = useLanguage();
   const router = useRouter();
 
   const [added, setAdded] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [buying, setBuying] = useState(false);
   const [favorite, setFavorite] = useState(false);
-  const [isDarkTheme, setIsDarkTheme] = useState(false);
 
-  useEffect(() => {
-    const root = document.documentElement;
-
-    const syncTheme = () => {
-      setIsDarkTheme(root.classList.contains("swamy-dark"));
-    };
-
-    syncTheme();
-
-    const observer = new MutationObserver(syncTheme);
-    observer.observe(root, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    return () => observer.disconnect();
-  }, []);
+  const localized = translateProduct(product);
+  const weightLabel = translateWeight(product.sf_weight_grams);
 
   const halwaApproved = isMadugulaHalwaProduct(product);
 
@@ -170,18 +187,24 @@ export default function ProductCard({ product }: { product: Product }) {
       product.stock !== null &&
       product.stock <= 0);
 
-  const description =
-    product.description ||
-    "Authentic Madugula Halwa, prepared with care.";
+  const description = localized.description;
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(FAVORITES_KEY);
-      const ids: string[] = stored ? JSON.parse(stored) : [];
-      setFavorite(ids.includes(product.id));
-    } catch (error) {
-      console.error("Could not load favorites:", error);
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      try {
+        const stored = localStorage.getItem(FAVORITES_KEY);
+        const ids: string[] = stored ? JSON.parse(stored) : [];
+        if (active) {
+          setFavorite(ids.includes(product.id));
+        }
+      } catch (error) {
+        console.error("Could not load favorites:", error);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [product.id]);
 
   function toggleFavorite() {
@@ -239,48 +262,53 @@ export default function ProductCard({ product }: { product: Product }) {
   }
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-      <div className="relative overflow-hidden bg-amber-50">
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-[#244e3c] dark:bg-[#0e261d] dark:shadow-[0_12px_28px_rgba(0,0,0,0.32)]">
+      <div className="relative overflow-hidden bg-amber-50 dark:bg-[#091c15]">
         <Link
           href={`/products/${encodeURIComponent(product.id)}`}
-          aria-label={`View ${product.name}`}
+          aria-label={localized.name}
           className="block"
         >
           <img
             src={
               product.image_url ||
-              "https://placehold.co/700x500/f5ead3/634323?text=Madugula+Halwa"
+              "/halwa-heritage-hero.webp"
             }
-            alt={product.name}
+            alt={localized.name}
+            referrerPolicy="no-referrer"
             className="h-56 w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:h-60"
             loading="lazy"
           />
         </Link>
 
-        {halwaApproved ? (
-          <span className="absolute left-3 top-3 rounded-full bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white shadow-md">
-            Madugula Halwa
-          </span>
-        ) : (
-          <span className="absolute left-3 top-3 rounded-full bg-amber-700 px-3 py-1.5 text-xs font-bold text-white shadow-md">
-            Coming Soon
-          </span>
-        )}
+        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+          {halwaApproved ? (
+            <span className="rounded-full bg-emerald-900 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+              {dict.shop.badgeHalwa}
+            </span>
+          ) : (
+            <span className="rounded-full bg-amber-700 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+              {dict.shop.badgeComingSoon}
+            </span>
+          )}
+
+          {weightLabel ? (
+            <span className="rounded-full bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-emerald-950 shadow">
+              {weightLabel}
+            </span>
+          ) : null}
+        </div>
 
         <button
           type="button"
           onClick={toggleFavorite}
-          aria-label={
-            favorite
-              ? `Remove ${product.name} from favorites`
-              : `Add ${product.name} to favorites`
-          }
+          aria-label={favorite ? dict.shop.removeFavorite : dict.shop.addFavorite}
           aria-pressed={favorite}
-          title={favorite ? "Remove from Favorites" : "Add to Favorites"}
-          className={`absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-lg transition-all duration-200 hover:scale-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
+          title={favorite ? dict.shop.removeFavorite : dict.shop.addFavorite}
+          className={`absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-lg transition-all duration-200 hover:scale-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:bg-[#0b231a] dark:border dark:border-[#2a5945] ${
             favorite
-              ? "text-rose-600"
-              : "text-stone-500 hover:text-rose-500"
+              ? "text-rose-600 dark:text-rose-400"
+              : "text-stone-500 hover:text-rose-500 dark:text-[#c7d9ce] dark:hover:text-rose-400"
           }`}
         >
           <HeartIcon filled={favorite} />
@@ -288,37 +316,47 @@ export default function ProductCard({ product }: { product: Product }) {
 
         {favorite && (
           <span className="absolute right-3 top-[3.7rem] rounded-full bg-rose-600 px-2 py-1 text-[10px] font-bold text-white shadow">
-            ♥ Favorite
+            ♥ {dict.shop.favorite}
           </span>
         )}
 
         {unavailable && (
           <span className="absolute inset-x-0 bottom-0 bg-black/65 px-3 py-2 text-center text-sm font-bold text-white">
-            {halwaApproved ? "Currently Unavailable" : "Coming Soon — Not Available for Order"}
+            {halwaApproved
+              ? dict.shop.currentlyUnavailable
+              : dict.shop.comingSoonNotForOrder}
           </span>
         )}
       </div>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <h2
-          className="text-lg font-bold leading-snug text-stone-900"
-          style={{ color: isDarkTheme ? "#2c160d" : undefined }}
-        >
+        <h2 className="text-lg font-bold leading-snug text-stone-900 dark:text-[#fff3dc]">
           <Link
             href={`/products/${encodeURIComponent(product.id)}`}
-            className="transition-colors hover:text-emerald-800"
-            style={{ color: isDarkTheme ? "#2c160d" : undefined }}
+            className="transition-colors hover:text-emerald-800 dark:hover:text-[#f4bd45]"
           >
-            {product.name}
+            {localized.name}
           </Link>
         </h2>
 
+        {ratingSummary && ratingSummary.count > 0 && (
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#9a5f10] dark:text-[#f4bd45]">
+            <span aria-hidden="true">★</span>
+            <span className="tabular-nums font-bold">
+              {ratingSummary.average.toFixed(1)}
+            </span>
+            <span className="text-stone-500 dark:text-[#b4c8bd]">
+              ({ratingSummary.count}{" "}
+              {ratingSummary.count === 1 ? "verified review" : "verified reviews"})
+            </span>
+          </div>
+        )}
+
         <div className="mt-2">
           <p
-            className={`whitespace-pre-line break-words text-sm leading-6 text-stone-600 ${
+            className={`whitespace-pre-line break-words text-sm leading-6 text-stone-600 dark:text-[#c5d7cd] ${
               showDescription ? "" : "line-clamp-3"
             }`}
-            style={{ color: isDarkTheme ? "#57534e" : undefined }}
           >
             {description}
           </p>
@@ -328,10 +366,9 @@ export default function ProductCard({ product }: { product: Product }) {
               type="button"
               onClick={() => setShowDescription((previous) => !previous)}
               aria-expanded={showDescription}
-              className="mt-2 inline-flex min-h-8 items-center gap-1.5 font-semibold text-emerald-800 transition-colors hover:text-emerald-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              style={{ color: isDarkTheme ? "#065f46" : undefined }}
+              className="mt-2 inline-flex min-h-8 items-center gap-1.5 font-semibold text-emerald-800 transition-colors hover:text-emerald-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:text-[#7ee2b8] dark:hover:text-[#f4bd45]"
             >
-              {showDescription ? "Show Less" : "Show More"}
+              {showDescription ? dict.shop.showLess : dict.shop.showMore}
 
               <svg
                 viewBox="0 0 24 24"
@@ -355,17 +392,40 @@ export default function ProductCard({ product }: { product: Product }) {
 
         <div className="mt-auto pt-4">
           {halwaApproved && (
-            <p
-              className="text-2xl font-extrabold tracking-tight text-emerald-800"
-              style={{ color: isDarkTheme ? "#065f46" : undefined }}
-            >
-              ₹{Number(product.price).toLocaleString("en-IN")}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <p className="text-2xl font-extrabold tracking-tight tabular-nums text-emerald-800 dark:text-[#f4bd45]">
+                {formatCurrency(Number(product.price))}
+              </p>
+              {product.sf_mrp != null && Number(product.sf_mrp) > Number(product.price) && (
+                <>
+                  <span className="text-sm font-semibold text-stone-400 line-through tabular-nums dark:text-[#7e9e8e]">
+                    {formatCurrency(Number(product.sf_mrp))}
+                  </span>
+                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
+                    {Math.round(
+                      ((Number(product.sf_mrp) - Number(product.price)) /
+                        Number(product.sf_mrp)) *
+                        100
+                    )}
+                    % OFF
+                  </span>
+                </>
+              )}
+            </div>
           )}
 
+          {halwaApproved &&
+            product.stock != null &&
+            Number(product.stock) > 0 &&
+            Number(product.stock) <= 5 && (
+              <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                Only {product.stock} left in stock
+              </p>
+            )}
+
           {!halwaApproved && (
-            <p className="text-sm font-bold text-amber-700">
-              Product launch coming soon
+            <p className="text-sm font-bold text-amber-700 dark:text-[#f4bd45]">
+              {dict.shop.comingSoonLaunch}
             </p>
           )}
 
@@ -374,17 +434,17 @@ export default function ProductCard({ product }: { product: Product }) {
               type="button"
               disabled={unavailable || added || buying}
               onClick={handleAddToCart}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-emerald-800 bg-white px-2 py-3 text-sm font-bold text-emerald-900 transition-all hover:bg-emerald-50 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-100 disabled:text-stone-400"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-emerald-800 bg-white px-2 py-3 text-sm font-bold text-emerald-900 transition-all hover:bg-emerald-50 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-100 disabled:text-stone-400 dark:border-[#34d399] dark:bg-[#102c21] dark:text-[#d1fae5] dark:hover:bg-[#173f30] dark:disabled:border-[#2a4237] dark:disabled:bg-[#0b1c15] dark:disabled:text-[#668074]"
             >
               <CartIcon />
               <span className="text-center">
                 {!halwaApproved
-                  ? "Coming Soon"
+                  ? dict.shop.badgeComingSoon
                   : unavailable
-                    ? "Unavailable"
+                    ? dict.shop.unavailable
                     : added
-                      ? "Added ✓"
-                      : "Add to Cart"}
+                      ? dict.shop.added
+                      : dict.shop.addToCart}
               </span>
             </button>
 
@@ -392,15 +452,15 @@ export default function ProductCard({ product }: { product: Product }) {
               type="button"
               disabled={unavailable || buying || added}
               onClick={handleBuyNow}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-2 py-3 text-sm font-bold text-white shadow-sm transition-all hover:from-amber-600 hover:to-orange-700 hover:shadow-lg active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-2 py-3 text-sm font-bold text-white shadow-sm transition-all hover:from-amber-600 hover:to-orange-700 hover:shadow-lg active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none dark:disabled:bg-[#1b3329] dark:disabled:text-[#668074]"
             >
               <BuyNowIcon />
               <span className="text-center">
                 {!halwaApproved
-                  ? "Coming Soon"
+                  ? dict.shop.badgeComingSoon
                   : buying
-                    ? "Opening..."
-                    : "Buy Now"}
+                    ? dict.shop.opening
+                    : dict.shop.buyNow}
               </span>
             </button>
           </div>

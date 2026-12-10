@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCart } from "@/hooks/useCart";
 
 export default function TodaysDeals() {
@@ -9,31 +10,31 @@ export default function TodaysDeals() {
     {
       id: 1,
       name: "Original Madugula Halwa",
-      image: "https://placehold.co/500x500?text=Halwa",
+      image: "/madugula-halwa-original.png",
       price: 399,
       oldPrice: 499,
       discount: "20% OFF",
     },
     {
       id: 2,
-      name: "Premium Mango Pickle",
-      image: "https://placehold.co/500x500?text=Pickle",
-      price: 249,
-      oldPrice: 349,
-      discount: "30% OFF",
+      name: "Premium Kaju Madugula Halwa",
+      image: "/swamy-madugula-halwa-premium.png",
+      price: 499,
+      oldPrice: 599,
+      discount: "17% OFF",
     },
     {
       id: 3,
-      name: "Premium Dry Fruits Box",
-      image: "https://placehold.co/500x500?text=Dry+Fruits",
+      name: "Mixed Dry Fruits Madugula Halwa",
+      image: "/halwa-heritage-hero.webp",
       price: 699,
       oldPrice: 899,
       discount: "22% OFF",
     },
     {
       id: 4,
-      name: "Festival Gift Box",
-      image: "https://placehold.co/500x500?text=Gift+Box",
+      name: "Festival Gift Box Madugula Halwa",
+      image: "/halwa-gift-boxes.webp",
       price: 999,
       oldPrice: 1299,
       discount: "25% OFF",
@@ -46,12 +47,12 @@ export default function TodaysDeals() {
       {/* Section Header */}
       <div className="flex items-center justify-between mb-8">
         <h2 className="text-4xl font-bold">
-          🔥 Today's Deals
+          Today&apos;s Deals
         </h2>
 
-        <button className="text-green-700 font-semibold hover:underline">
+        <Link href="/shop" className="text-green-700 font-semibold hover:underline">
           View All →
-        </button>
+        </Link>
       </div>
 
       {/* Deals */}

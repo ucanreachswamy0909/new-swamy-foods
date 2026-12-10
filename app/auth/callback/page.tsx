@@ -1,13 +1,19 @@
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
+import {
+  getDefaultRouteForRole,
+  sanitizeRedirectPath,
+} from "@/lib/auth-helpers";
 
 function AuthCallbackContent() {
   const router = useRouter();
   const params = useSearchParams();
+  const { refreshAuth } = useAuth();
 
   const [message, setMessage] = useState("Signing you in…");
 
@@ -16,79 +22,165 @@ function AuthCallbackContent() {
 
     async function completeLogin() {
       try {
+        // Check OAuth errors returned in either query parameters or URL hash.
+        const hashParams =
+          typeof window !== "undefined" && window.location.hash.length > 1
+            ? new URLSearchParams(window.location.hash.slice(1))
+            : null;
+
+        const oauthError =
+          params.get("error_description") ||
+          params.get("error") ||
+          hashParams?.get("error_description") ||
+          hashParams?.get("error");
+
+        if (oauthError) {
+          if (!cancelled) {
+            setMessage(
+              `Google sign-in was not completed: ${oauthError}. Please try signing in again.`
+            );
+          }
+          return;
+        }
+
         const code = params.get("code");
         const next = params.get("next");
 
-        // Exchange the OAuth authorization code for a Supabase session.
+        // Exchange the PKCE OAuth authorization code for a persistent session.
         if (code) {
-          const { error } =
+          const { error: exchangeError } =
             await supabase.auth.exchangeCodeForSession(code);
 
-          if (error) {
-            if (!cancelled) {
-              setMessage(
-                "Login failed: " +
-                  error.message +
-                  ". Please try signing in again."
-              );
+          if (exchangeError) {
+            // Check whether detectSessionInUrl already hydrated the session for the same code.
+            const { data: existingSessionData } =
+              await supabase.auth.getSession();
+
+            if (!existingSessionData.session?.access_token) {
+              if (!cancelled) {
+                setMessage(
+                  `Login failed: ${exchangeError.message}. Please try signing in again.`
+                );
+              }
+              return;
             }
-            return;
+          }
+        } else {
+          // Handle implicit/magic-link redirect hashes or already-hydrated sessions.
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (!sessionData.session?.access_token) {
+            await new Promise((resolve) => setTimeout(resolve, 400));
           }
         }
 
-        // Verify the signed-in user.
         const {
-          data: { user },
-          error: userError,
-        } = await supabase.auth.getUser();
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
 
-        if (userError || !user) {
+        if (sessionError || !session?.access_token) {
           if (!cancelled) {
             setMessage(
-              "Login session not found. Please try signing in again."
+              "Login session could not be restored. Please try signing in again."
             );
           }
           return;
         }
 
-        // Load the user's role and account status.
-        const { data: profile, error: profileError } = await supabase
-          .from("sf_profiles")
-          .select("role, is_active")
-          .eq("user_id", user.id)
-          .maybeSingle();
+        // Sync central auth state and verify authoritative DB role on server.
+        // Server route /api/auth/session also provisions missing least-privileged retail profile once.
+        const synced = await refreshAuth();
 
-        if (profileError) {
+        if (!synced.authenticated) {
           if (!cancelled) {
             setMessage(
-              "Unable to verify your account. Please try again or contact the administrator."
+              "Unable to verify your login session. Please try signing in again."
             );
           }
           return;
         }
 
-        if (!profile || profile.is_active !== true) {
+        // Persist immutable referral attribution across email confirmation & Google OAuth
+        const pendingRefCode = (
+          params.get("ref") ||
+          (typeof window !== "undefined"
+            ? window.sessionStorage.getItem("swamy_pending_ref_code")
+            : null) ||
+          (typeof session.user?.user_metadata?.referred_by_code === "string"
+            ? session.user.user_metadata.referred_by_code
+            : "")
+        )
+          .trim()
+          .toUpperCase();
+
+        if (pendingRefCode) {
+          await fetch("/api/referrals/attribute", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({
+              referralCode: pendingRefCode,
+              source: "auth_callback",
+            }),
+          }).catch(() => {});
+          if (typeof window !== "undefined") {
+            window.sessionStorage.removeItem("swamy_pending_ref_code");
+          }
+        }
+
+        // Fire post-auth WhatsApp signup/login event (server-deduplicated; never spams refreshes)
+        const pendingPhone =
+          typeof session.user?.user_metadata?.phone === "string"
+            ? session.user.user_metadata.phone
+            : undefined;
+        await fetch("/api/auth/whatsapp-events", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            action: pendingPhone ? "customer_signup" : "login_success",
+            phone: pendingPhone,
+            referralApplied: Boolean(pendingRefCode),
+          }),
+        }).catch(() => {});
+
+        if (!synced.roleResolved || !synced.role) {
           if (!cancelled) {
             setMessage(
-              "Account approval or role is pending. Please contact the administrator."
+              synced.profileError ||
+                "Unable to verify your account role. Please try signing in again or contact support."
             );
           }
           return;
         }
 
-        // Redirect according to the verified database role.
-        let destination = "/account";
-
-        if (profile.role === "admin") {
-          destination = "/admin";
-        } else if (profile.role === "business_partner") {
-          destination = "/partner";
-        } else if (profile.role === "retail") {
-          destination =
-            next === "/checkout" || next === "/orders"
-              ? next
-              : "/account";
+        if (synced.role === "business_partner" && !synced.isActive) {
+          if (!cancelled) {
+            router.replace("/partner");
+          }
+          return;
         }
+
+        if (synced.role === "admin" && !synced.isActive) {
+          if (!cancelled) {
+            setMessage(
+              "Your administrator account is inactive. Please contact support."
+            );
+          }
+          return;
+        }
+
+        const defaultDest = getDefaultRouteForRole(synced.role, synced.isActive);
+        const destination = sanitizeRedirectPath(
+          next,
+          synced.role,
+          synced.isActive,
+          defaultDest
+        );
 
         if (!cancelled) {
           router.replace(destination);
@@ -109,7 +201,7 @@ function AuthCallbackContent() {
     return () => {
       cancelled = true;
     };
-  }, [params, router]);
+  }, [params, router, refreshAuth]);
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#fffdf8] p-6">
@@ -127,12 +219,12 @@ function AuthCallbackContent() {
         </p>
 
         {message !== "Signing you in…" && (
-          <a
+          <Link
             href="/login"
             className="mt-6 inline-block rounded-xl bg-emerald-900 px-6 py-3 font-bold text-white hover:bg-emerald-800"
           >
             Back to Login
-          </a>
+          </Link>
         )}
       </section>
     </main>

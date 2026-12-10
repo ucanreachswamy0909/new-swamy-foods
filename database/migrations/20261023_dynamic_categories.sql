@@ -81,6 +81,78 @@ update public.categories set updated_at = now() where updated_at is null;
 create unique index if not exists categories_slug_unique_idx on public.categories (slug) where slug is not null;
 create index if not exists categories_storefront_idx on public.categories (is_active, is_published, show_on_homepage, display_order);
 
+-- Additive seed: ensure every existing product category (and default Halwa) is present
+-- in public.categories without overwriting or duplicating existing category rows.
+do $$
+declare
+  v_cat text;
+  v_slug text;
+  v_order integer := 10;
+begin
+  if to_regclass('public.products') is not null then
+    for v_cat in
+      select distinct btrim(category) as cat_name
+      from public.products
+      where category is not null
+        and btrim(category) <> ''
+        and deleted_at is null
+      order by 1
+    loop
+      v_slug := trim(both '-' from regexp_replace(lower(v_cat), '[^a-z0-9]+', '-', 'g'));
+      if v_slug <> '' and not exists (
+        select 1 from public.categories existing where lower(existing.slug) = v_slug
+      ) then
+        insert into public.categories (
+          name,
+          slug,
+          is_published,
+          is_active,
+          show_on_homepage,
+          is_featured,
+          display_order,
+          seller_access_mode
+        )
+        values (
+          v_cat,
+          v_slug,
+          true,
+          true,
+          true,
+          v_slug = 'halwa',
+          v_order,
+          'all'
+        );
+        v_order := v_order + 10;
+      end if;
+    end loop;
+  end if;
+
+  if not exists (select 1 from public.categories where lower(slug) = 'halwa') then
+    insert into public.categories (
+      name,
+      slug,
+      description,
+      is_published,
+      is_active,
+      show_on_homepage,
+      is_featured,
+      display_order,
+      seller_access_mode
+    )
+    values (
+      'Halwa',
+      'halwa',
+      'Authentic traditional Madugula Halwa crafted in small batches.',
+      true,
+      true,
+      true,
+      true,
+      1,
+      'all'
+    );
+  end if;
+end $$;
+
 -- Category assignment is keyed by slug to avoid assuming the legacy categories.id type.
 create table if not exists public.sf_category_seller_access (
   id uuid primary key default gen_random_uuid(),

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { timingSafeEqualStrings } from "@/lib/security-compare";
 
 function getInvoiceSecret(): string {
   const secret = process.env.INVOICE_SECRET;
@@ -31,21 +32,10 @@ export function verifyInvoiceToken(
   orderId: string,
   token: string
 ): boolean {
-  if (!orderId || !token) {
+  if (!orderId || !token || !process.env.INVOICE_SECRET) {
     return false;
   }
 
   const expected = createInvoiceToken(orderId);
-
-  const expectedBuffer = Buffer.from(expected, "utf8");
-  const tokenBuffer = Buffer.from(token, "utf8");
-
-  if (expectedBuffer.length !== tokenBuffer.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(
-    expectedBuffer,
-    tokenBuffer
-  );
+  return timingSafeEqualStrings(expected, token);
 }

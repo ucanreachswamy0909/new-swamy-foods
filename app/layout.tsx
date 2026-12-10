@@ -1,40 +1,103 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { cookies } from "next/headers";
+import localFont from "next/font/local";
 import "./globals.css";
+import StyledJsxRegistry from "@/app/registry";
+import {
+  THEME_PREPAINT_SCRIPT,
+  ThemeProvider,
+} from "@/components/theme/ThemeProvider";
 import { CartProvider } from "@/hooks/useCart";
+import { LanguageProvider } from "@/components/i18n/LanguageProvider";
+import { AuthProvider } from "@/components/auth/AuthProvider";
+import {
+  LANGUAGE_COOKIE_NAME,
+  getDictionary,
+  getLocaleMeta,
+  normalizeLocale,
+} from "@/lib/i18n";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const playfairDisplay = localFont({
+  src: "./fonts/playfair-display-latin.woff2",
+  variable: "--font-display",
+  weight: "400 900",
+  style: "normal",
+  display: "swap",
+  fallback: ["Georgia", "Times New Roman", "serif"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
+  variable: "--font-sans-body",
+  weight: "200 800",
+  style: "normal",
+  display: "swap",
+  fallback: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"],
 });
 
-export const metadata: Metadata = {
-  title: "MADUGULA HALWA | SWAMY FOODS",
-  description: "Authentic Madugula Halwa and traditional sweets from SWAMY FOODS.",
-  manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Swamy Foods" },
-  applicationName: "MADUGULA HALWA – SWAMY FOODS",
-};
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  variable: "--font-mono-code",
+  weight: "100 800",
+  style: "normal",
+  display: "swap",
+  fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+});
 
-export default function RootLayout({
+export async function generateMetadata(): Promise<Metadata> {
+  const cookieStore = await cookies();
+  const initialLocale = normalizeLocale(
+    cookieStore.get(LANGUAGE_COOKIE_NAME)?.value
+  );
+  const dict = getDictionary(initialLocale);
+
+  return {
+    title: dict.meta.siteTitle,
+    description: dict.meta.siteDescription,
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: "Swamy Foods",
+    },
+    applicationName: "MADUGULA HALWA – SWAMY FOODS",
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const initialLocale = normalizeLocale(
+    cookieStore.get(LANGUAGE_COOKIE_NAME)?.value
+  );
+  const meta = getLocaleMeta(initialLocale);
+
   return (
     <html
-      lang="en-IN"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang={meta.bcp47}
+      dir={meta.dir}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+      className={`${playfairDisplay.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: THEME_PREPAINT_SCRIPT }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">
-        <CartProvider>
-          {children}
-        </CartProvider>
+        <StyledJsxRegistry>
+          <ThemeProvider>
+            <LanguageProvider initialLocale={initialLocale}>
+              <AuthProvider>
+                <CartProvider>{children}</CartProvider>
+              </AuthProvider>
+            </LanguageProvider>
+          </ThemeProvider>
+        </StyledJsxRegistry>
       </body>
     </html>
   );

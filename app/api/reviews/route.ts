@@ -1,7 +1,12 @@
 
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { isSupabaseAdminConfigured, supabaseAdmin } from "@/lib/supabase-admin";
 import { getVerifiedUser } from "@/lib/sf-admin-auth";
+import {
+  getEnhancedHomepageReviews,
+  sanitizeMediaUrl,
+} from "@/lib/homepage-config";
+import { isFeatureEnabled } from "@/lib/feature-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +23,79 @@ function validUuid(value: string) {
   );
 }
 
-// GET /api/reviews?product_id=PRODUCT_UUID
-// Returns only admin-approved reviews for an active product.
+function isMissingColumnError(error: { code?: string; message?: string } | null) {
+  if (!error) return false;
+  return String(error.code || "") === "42703";
+}
+
+async function checkVerifiedPurchase(userId: string, productId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("orders")
+      .select("items, payment_status")
+      .eq("user_id", userId)
+      .eq("payment_status", "paid")
+      .limit(50);
+
+    if (error || !Array.isArray(data)) return false;
+
+    for (const order of data) {
+      const items = Array.isArray(order.items) ? order.items : [];
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const rec = item as Record<string, unknown>;
+        const itemPid = String(rec.product_id || rec.id || "").trim();
+        if (itemPid === productId) {
+          return true;
+        }
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+// GET /api/reviews or GET /api/reviews?product_id=PRODUCT_UUID
+// Returns approved public reviews (overall when product_id is omitted, or for an active product).
 export async function GET(request: Request) {
   try {
+    if (!isSupabaseAdminConfigured) {
+      return jsonError("Reviews service is not configured.", 503);
+    }
+
+    const reviewsEnabled = await isFeatureEnabled("reviews_enabled");
+    if (!reviewsEnabled) {
+      return NextResponse.json({
+        success: true,
+        reviews: [],
+        total: 0,
+        averageRating: 0,
+        disabled: true,
+      });
+    }
+
     const url = new URL(request.url);
     const productId = (url.searchParams.get("product_id") || "").trim();
+
+    if (!productId) {
+      const { reviews, productRatings } = await getEnhancedHomepageReviews();
+      const averageRating = reviews.length
+        ? Math.round(
+            (reviews.reduce((sum, item) => sum + Number(item.rating || 0), 0) /
+              reviews.length) *
+              10
+          ) / 10
+        : 0;
+
+      return NextResponse.json({
+        success: true,
+        reviews,
+        productRatings,
+        total: reviews.length,
+        averageRating,
+      });
+    }
 
     if (!validUuid(productId)) {
       return jsonError("Valid product ID is required.", 400);
@@ -44,10 +116,10 @@ export async function GET(request: Request) {
       return jsonError("Product not found.", 404);
     }
 
-    const { data, error } = await supabaseAdmin
+    const enhancedRes = await supabaseAdmin
       .from("sf_product_reviews")
       .select(
-        "id, product_id, display_name, rating, title, comment, is_pinned, created_at"
+        "id, product_id, display_name, rating, title, comment, photo_url, is_verified_purchase, helpful_count, is_pinned, created_at"
       )
       .eq("product_id", productId)
       .eq("is_visible", true)
@@ -55,16 +127,41 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(100);
 
-    if (error) {
-      console.error("Public reviews load failed:", error.message);
+    let reviews: Array<Record<string, unknown>> = [];
+
+    if (!enhancedRes.error && Array.isArray(enhancedRes.data)) {
+      reviews = enhancedRes.data;
+    } else if (isMissingColumnError(enhancedRes.error)) {
+      const baseRes = await supabaseAdmin
+        .from("sf_product_reviews")
+        .select(
+          "id, product_id, display_name, rating, title, comment, is_pinned, created_at"
+        )
+        .eq("product_id", productId)
+        .eq("is_visible", true)
+        .order("is_pinned", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (baseRes.error) {
+        console.error("Public reviews load failed:", baseRes.error.message);
+        return jsonError("Could not load product reviews.", 503);
+      }
+
+      reviews = (baseRes.data || []).map((row) => ({
+        ...row,
+        photo_url: null,
+        is_verified_purchase: false,
+        helpful_count: 0,
+      }));
+    } else {
+      console.error("Public reviews load failed:", enhancedRes.error?.message);
       return jsonError("Could not load product reviews.", 503);
     }
 
-    const reviews = data || [];
-
     const averageRating = reviews.length
       ? Math.round(
-          (reviews.reduce((sum, item) => sum + item.rating, 0) /
+          (reviews.reduce((sum, item) => sum + Number(item.rating || 0), 0) /
             reviews.length) *
             10
         ) / 10
@@ -87,6 +184,18 @@ export async function GET(request: Request) {
 // New or updated reviews require admin approval before becoming public.
 export async function POST(request: Request) {
   try {
+    if (!isSupabaseAdminConfigured) {
+      return jsonError("Reviews service is not configured.", 503);
+    }
+
+    const reviewsEnabled = await isFeatureEnabled("reviews_enabled");
+    if (!reviewsEnabled) {
+      return jsonError(
+        "Customer reviews are currently turned off by the administrator.",
+        403
+      );
+    }
+
     const auth = await getVerifiedUser(request);
     const user = auth.user;
 
@@ -116,6 +225,9 @@ export async function POST(request: Request) {
     const comment =
       typeof body.comment === "string" ? body.comment.trim() : "";
 
+    const rawPhotoUrl =
+      typeof body.photo_url === "string" ? body.photo_url.trim() : "";
+
     const rating = Number(body.rating);
 
     if (!validUuid(productId)) {
@@ -141,6 +253,17 @@ export async function POST(request: Request) {
       );
     }
 
+    let safePhotoUrl: string | null = null;
+    if (rawPhotoUrl) {
+      safePhotoUrl = sanitizeMediaUrl(rawPhotoUrl, { allowRelative: false });
+      if (!safePhotoUrl) {
+        return jsonError(
+          "Review photo must be a valid https:// image link.",
+          400
+        );
+      }
+    }
+
     const { data: product, error: productError } = await supabaseAdmin
       .from("products")
       .select("id, is_active")
@@ -159,7 +282,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data, error } = await supabaseAdmin
+    const isVerifiedPurchase = await checkVerifiedPurchase(user.id, productId);
+    const nowIso = new Date().toISOString();
+
+    const enhancedUpsert = await supabaseAdmin
       .from("sf_product_reviews")
       .upsert(
         {
@@ -169,32 +295,71 @@ export async function POST(request: Request) {
           rating,
           title,
           comment,
+          photo_url: safePhotoUrl,
+          is_verified_purchase: isVerifiedPurchase,
           is_visible: false,
           is_pinned: false,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         },
         { onConflict: "product_id,user_id" }
       )
       .select(
-        "id, product_id, display_name, rating, title, comment, is_visible, is_pinned, created_at"
+        "id, product_id, display_name, rating, title, comment, photo_url, is_verified_purchase, helpful_count, is_visible, is_pinned, created_at"
       )
       .single();
 
-    if (error) {
-      console.error("Review save failed:", error.message);
-      return jsonError(
-        "Could not save the review. Please try again.",
-        503
+    if (!enhancedUpsert.error) {
+      return NextResponse.json(
+        {
+          success: true,
+          message: "Review submitted. It will appear after admin approval.",
+          review: enhancedUpsert.data,
+        },
+        { status: 200 }
       );
     }
 
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Review submitted. It will appear after admin approval.",
-        review: data,
-      },
-      { status: 200 }
+    if (isMissingColumnError(enhancedUpsert.error)) {
+      const fallbackUpsert = await supabaseAdmin
+        .from("sf_product_reviews")
+        .upsert(
+          {
+            product_id: productId,
+            user_id: user.id,
+            display_name: displayName,
+            rating,
+            title,
+            comment,
+            is_visible: false,
+            is_pinned: false,
+            updated_at: nowIso,
+          },
+          { onConflict: "product_id,user_id" }
+        )
+        .select(
+          "id, product_id, display_name, rating, title, comment, is_visible, is_pinned, created_at"
+        )
+        .single();
+
+      if (!fallbackUpsert.error) {
+        return NextResponse.json(
+          {
+            success: true,
+            message: "Review submitted. It will appear after admin approval.",
+            review: fallbackUpsert.data,
+          },
+          { status: 200 }
+        );
+      }
+
+      console.error("Review fallback save failed:", fallbackUpsert.error.message);
+    } else {
+      console.error("Review save failed:", enhancedUpsert.error.message);
+    }
+
+    return jsonError(
+      "Could not save the review. Please try again.",
+      503
     );
   } catch (error) {
     console.error("Reviews POST failed:", error);

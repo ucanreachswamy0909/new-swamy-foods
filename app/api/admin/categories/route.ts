@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { isSupabaseAdminConfigured, supabaseAdmin } from "@/lib/supabase-admin";
+import { requireAdmin } from "@/lib/sf-admin-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,73 +19,76 @@ type CategoryInput = {
   display_order?: unknown;
   seller_access_mode?: unknown;
   allowed_seller_ids?: unknown;
+  sf_translations?: unknown;
+  launch_status?: unknown;
+  allow_partner_submissions?: unknown;
+  allow_customer_purchases?: unknown;
+  launch_date?: unknown;
+  commission_rate_pct?: unknown;
+  is_heritage_category?: unknown;
 };
 
-function getBearerToken(request: Request): string | null {
-  const header = request.headers.get("authorization");
-  const match = header?.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
+const OPTIONAL_CATEGORY_COLUMNS = [
+  "sf_translations",
+  "launch_status",
+  "allow_partner_submissions",
+  "allow_customer_purchases",
+  "launch_date",
+  "commission_rate_pct",
+  "is_heritage_category",
+] as const;
+
+function stripOptionalCategoryColumns(obj: Record<string, unknown>) {
+  const copy: Record<string, unknown> = { ...obj };
+  for (const col of OPTIONAL_CATEGORY_COLUMNS) {
+    delete copy[col];
+  }
+  return copy;
+}
+
+function sanitizeCategoryTranslations(
+  raw: unknown
+): Record<string, { name: string }> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return undefined;
+  }
+  const out: Record<string, { name: string }> = {};
+  for (const locale of ["en", "te", "hi"] as const) {
+    const entry = (raw as Record<string, unknown>)[locale];
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const name = (entry as Record<string, unknown>).name;
+    if (typeof name === "string" && name.trim()) {
+      out[locale] = { name: name.trim().slice(0, 120) };
+    }
+  }
+  return out;
+}
+
+function isMissingCategoryColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  return /column .* does not exist|schema cache|could not find the/i.test(
+    String(error.message || "")
+  );
 }
 
 async function authorizeAdmin(request: Request) {
-  const token = getBearerToken(request);
+  const auth = await requireAdmin(request);
 
-  if (!token) {
-    return {
-      user: null,
-      error: "Admin login required. Please sign in again.",
-      status: 401,
-    };
-  }
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabaseAdmin.auth.getUser(token);
-
-  if (userError || !user) {
-    return {
-      user: null,
-      error: "Your session is invalid. Please sign in again.",
-      status: 401,
-    };
-  }
-
-  const { data: profile, error: profileError } = await supabaseAdmin
-    .from("sf_profiles")
-    .select("role, is_active")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (profileError) {
-    console.error(
-      "[CATEGORIES AUTH] Profile check failed:",
-      profileError.message
-    );
+  if (!auth.user) {
+    const isAuthMissingOrInvalid =
+      auth.error === "Missing login token" ||
+      auth.error === "Invalid or expired login";
 
     return {
       user: null,
-      error: "Unable to verify Admin permissions.",
-      status: 503,
-    };
-  }
-
-  if (profile?.role !== "admin" || profile?.is_active !== true) {
-    console.error("[CATEGORIES AUTH] Admin access denied:", {
-      user_id: user.id,
-      role: profile?.role ?? null,
-      is_active: profile?.is_active ?? null,
-    });
-
-    return {
-      user: null,
-      error: "Admin permission required.",
-      status: 403,
+      error: auth.error || "Admin permission required.",
+      status: isAuthMissingOrInvalid ? 401 : 403,
     };
   }
 
   return {
-    user,
+    user: auth.user,
     error: null,
     status: 200,
   };
@@ -174,20 +178,60 @@ function parseCategory(body: CategoryInput) {
   }
 
   if (imageUrl) {
-    try {
-      const parsed = new URL(imageUrl);
+    const isRelativeLocalPath = imageUrl.startsWith("/") && !imageUrl.startsWith("//");
+    if (!isRelativeLocalPath) {
+      try {
+        const parsed = new URL(imageUrl);
 
-      if (!["http:", "https:"].includes(parsed.protocol)) {
+        if (!["http:", "https:"].includes(parsed.protocol)) {
+          return {
+            error: "Image URL must use HTTPS, HTTP, or a local /path.",
+          } as const;
+        }
+      } catch {
         return {
-          error: "Image URL must use HTTPS or HTTP.",
+          error: "Enter a valid image URL.",
         } as const;
       }
-    } catch {
-      return {
-        error: "Enter a valid image URL.",
-      } as const;
     }
   }
+
+  const rawLaunchStatus =
+    typeof body.launch_status === "string"
+      ? body.launch_status.trim().toLowerCase()
+      : "";
+  const launchStatus: "live" | "coming_soon" | "hidden" =
+    rawLaunchStatus === "live" ||
+    rawLaunchStatus === "coming_soon" ||
+    rawLaunchStatus === "hidden"
+      ? rawLaunchStatus
+      : body.is_published === true
+        ? "live"
+        : body.is_active === false
+          ? "hidden"
+          : "coming_soon";
+
+  let commissionRatePct: number | null = null;
+  if (
+    body.commission_rate_pct !== undefined &&
+    body.commission_rate_pct !== null &&
+    body.commission_rate_pct !== ""
+  ) {
+    const pct = Number(body.commission_rate_pct);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+      return {
+        error: "Category commission rate must be between 0 and 100.",
+      } as const;
+    }
+    commissionRatePct = Math.round(pct * 100) / 100;
+  }
+
+  const launchDate =
+    typeof body.launch_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.launch_date.trim())
+      ? body.launch_date.trim()
+      : null;
+
+  const sfTranslations = sanitizeCategoryTranslations(body.sf_translations);
 
   return {
     value: {
@@ -195,12 +239,26 @@ function parseCategory(body: CategoryInput) {
       slug,
       description: description || null,
       image_url: imageUrl,
-      is_published: body.is_published === true,
-      is_active: body.is_active !== false,
+      is_published: launchStatus === "live" || body.is_published === true,
+      is_active: launchStatus !== "hidden" && body.is_active !== false,
       show_on_homepage: body.show_on_homepage === true,
       is_featured: body.is_featured === true,
       display_order: displayOrder,
       seller_access_mode: sellerAccessMode,
+      launch_status: launchStatus,
+      allow_partner_submissions: body.allow_partner_submissions === true,
+      allow_customer_purchases:
+        typeof body.allow_customer_purchases === "boolean"
+          ? body.allow_customer_purchases
+          : launchStatus === "live",
+      launch_date: launchDate,
+      commission_rate_pct: commissionRatePct,
+      is_heritage_category: body.is_heritage_category !== false,
+      ...(sfTranslations && Object.keys(sfTranslations).length > 0
+        ? { sf_translations: sfTranslations }
+        : body.sf_translations !== undefined
+          ? { sf_translations: {} }
+          : {}),
     },
     allowedSellerIds,
   } as const;
@@ -210,28 +268,84 @@ async function replaceSellerAccess(
   categorySlug: string,
   sellerIds: string[]
 ) {
+  const uniqueIds = Array.from(new Set(sellerIds));
+
+  // Verify candidate seller IDs exist before modifying current permissions
+  if (uniqueIds.length > 0) {
+    const { data: validProfiles, error: verifyError } = await supabaseAdmin
+      .from("sf_profiles")
+      .select("user_id")
+      .in("user_id", uniqueIds);
+
+    if (verifyError) return verifyError;
+
+    const validSet = new Set(
+      (validProfiles ?? []).map((p: { user_id: string }) => p.user_id)
+    );
+    const missing = uniqueIds.filter((id) => !validSet.has(id));
+    if (missing.length > 0) {
+      return {
+        message: "One or more selected sellers do not exist in user profiles.",
+      };
+    }
+  }
+
+  const { data: previousRows, error: snapshotError } = await supabaseAdmin
+    .from("sf_category_seller_access")
+    .select("seller_user_id")
+    .eq("category_slug", categorySlug);
+
+  if (snapshotError) return snapshotError;
+
+  const previousIds = (previousRows ?? []).map(
+    (row: { seller_user_id: string }) => row.seller_user_id
+  );
+
   const { error: deleteError } = await supabaseAdmin
     .from("sf_category_seller_access")
     .delete()
     .eq("category_slug", categorySlug);
 
   if (deleteError) return deleteError;
-  if (!sellerIds.length) return null;
+  if (!uniqueIds.length) return null;
 
-  const { error } = await supabaseAdmin
+  const { error: insertError } = await supabaseAdmin
     .from("sf_category_seller_access")
     .insert(
-      sellerIds.map((sellerUserId) => ({
+      uniqueIds.map((sellerUserId) => ({
         category_slug: categorySlug,
         seller_user_id: sellerUserId,
       }))
     );
 
-  return error ?? null;
+  if (insertError) {
+    // Best-effort restore of previous seller access rows so transient errors never wipe access
+    if (previousIds.length > 0) {
+      await supabaseAdmin
+        .from("sf_category_seller_access")
+        .insert(
+          previousIds.map((sellerUserId) => ({
+            category_slug: categorySlug,
+            seller_user_id: sellerUserId,
+          }))
+        )
+        .then(() => {});
+    }
+    return insertError;
+  }
+
+  return null;
 }
 
 export async function GET(request: Request) {
   try {
+    if (!isSupabaseAdminConfigured) {
+      return NextResponse.json(
+        { success: false, error: "Database service is not configured." },
+        { status: 503 }
+      );
+    }
+
     const auth = await authorizeAdmin(request);
 
     if (!auth.user) {
@@ -255,7 +369,7 @@ export async function GET(request: Request) {
         .select(
           "user_id,full_name,business_name,role,is_active"
         )
-        .in("role", ["business_partner", "retail"])
+        .eq("role", "business_partner")
         .order("full_name", { ascending: true }),
     ]);
 
@@ -319,6 +433,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    if (!isSupabaseAdminConfigured) {
+      return NextResponse.json(
+        { success: false, error: "Database service is not configured." },
+        { status: 503 }
+      );
+    }
+
     const auth = await authorizeAdmin(request);
 
     if (!auth.user) {
@@ -338,15 +459,30 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data, error } = await supabaseAdmin
+    const insertPayload = {
+      ...parsed.value,
+      created_by: auth.user.id,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { data, error } = await supabaseAdmin
       .from("categories")
-      .insert({
-        ...parsed.value,
-        created_by: auth.user.id,
-        updated_at: new Date().toISOString(),
-      })
+      .insert(insertPayload)
       .select("*")
       .single();
+
+    if (error && isMissingCategoryColumnError(error)) {
+      const legacyPayload = stripOptionalCategoryColumns(
+        insertPayload as Record<string, unknown>
+      );
+      const fallback = await supabaseAdmin
+        .from("categories")
+        .insert(legacyPayload)
+        .select("*")
+        .single();
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       console.error("[CATEGORIES POST] Insert failed:", error.message);
@@ -404,6 +540,13 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    if (!isSupabaseAdminConfigured) {
+      return NextResponse.json(
+        { success: false, error: "Database service is not configured." },
+        { status: 503 }
+      );
+    }
+
     const auth = await authorizeAdmin(request);
 
     if (!auth.user) {
@@ -451,15 +594,31 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const { data, error } = await supabaseAdmin
+    const updatePayload = {
+      ...parsed.value,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { data, error } = await supabaseAdmin
       .from("categories")
-      .update({
-        ...parsed.value,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq("id", id)
       .select("*")
       .single();
+
+    if (error && isMissingCategoryColumnError(error)) {
+      const legacyPayload = stripOptionalCategoryColumns(
+        updatePayload as Record<string, unknown>
+      );
+      const fallback = await supabaseAdmin
+        .from("categories")
+        .update(legacyPayload)
+        .eq("id", id)
+        .select("*")
+        .single();
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       console.error("[CATEGORIES PATCH] Update failed:", error.message);

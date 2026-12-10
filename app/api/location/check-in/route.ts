@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { isSupabaseAdminConfigured, supabaseAdmin } from "@/lib/supabase-admin";
 import { getRole, getVerifiedUser } from "@/lib/sf-admin-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!isSupabaseAdminConfigured) {
+    return NextResponse.json(
+      { success: false, error: "Location storage is not configured." },
+      { status: 503 }
+    );
+  }
+
   const verified = await getVerifiedUser(request);
-  if (!verified.user) return NextResponse.json({ success: false, error: verified.error || "Please sign in." }, { status: 401 });
+  if (!verified.user) return NextResponse.json({ success: false, error: verified.error || "Please sign in." }, { status: verified.status });
 
   const profile = await getRole(verified.user.id);
-  if (!profile || !["business_partner", "retail"].includes(profile.role)) {
-    return NextResponse.json({ success: false, error: "Only active seller/retailer accounts can check in." }, { status: 403 });
+  if (!profile || profile.role !== "business_partner") {
+    return NextResponse.json({ success: false, error: "Only active Business Partner accounts can check in." }, { status: 403 });
   }
 
   try {

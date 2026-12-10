@@ -1,11 +1,27 @@
-
 "use client";
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import {
+  ChevronRight,
+  LogOut,
+  MapPin,
+  Package,
+  RefreshCw,
+  User,
+} from "lucide-react";
 import { useCart } from "@/hooks/useCart";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { useAuth } from "@/components/auth/AuthProvider";
+import {
+  buildLoginRedirectUrl,
+  getHeaderMenuMode,
+} from "@/lib/auth-helpers";
+import LanguageSelector from "@/components/i18n/LanguageSelector";
+import ThemeToggle from "@/components/theme/ThemeToggle";
 
 const WHATSAPP_NUMBER = "918328284650";
 const PHONE_NUMBER = "+918499899868";
@@ -85,12 +101,128 @@ function SocialIcon({
 
 export default function Header() {
   const { cartCount } = useCart();
+  const { dict } = useLanguage();
+  const {
+    initialized,
+    loading,
+    roleResolved,
+    isAuthenticated,
+    role,
+    isActive,
+    displayName,
+    user,
+    getValidAccessToken,
+    refreshAuth,
+    logout,
+  } = useAuth();
+  const pathname = usePathname();
   const router = useRouter();
 
   const [search, setSearch] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [dropdownPos, setDropdownPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
+  const accountDropdownRef = useRef<HTMLDivElement | null>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const accountMenuPortalRef = useRef<HTMLDivElement | null>(null);
   const searchInProgress = useRef(false);
+
+  const menuMode =
+    initialized && !loading
+      ? getHeaderMenuMode({
+          isAuthenticated,
+          role: roleResolved ? role : null,
+          isActive,
+        })
+      : "guest";
+
+  const loginHref = buildLoginRedirectUrl(pathname, "/login");
+
+  const updateDropdownPosition = useCallback(() => {
+    if (typeof window === "undefined" || !accountTriggerRef.current) return;
+    const rect = accountTriggerRef.current.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const margin = 8;
+    const menuWidth = Math.min(256, Math.max(220, viewportW - margin * 2));
+    const rawLeft = rect.right - menuWidth;
+    const left = Math.max(
+      margin,
+      Math.min(rawLeft, viewportW - menuWidth - margin)
+    );
+    const spaceBelow = viewportH - rect.bottom - margin * 2;
+    const spaceAbove = rect.top - margin * 2;
+    const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const top = openUpward
+      ? Math.max(margin, rect.top - Math.min(340, spaceAbove) - 8)
+      : Math.max(margin, rect.bottom + 8);
+    const maxHeight = Math.max(
+      180,
+      openUpward ? rect.top - top - 8 : viewportH - top - margin
+    );
+    setDropdownPos({ top, left, width: menuWidth, maxHeight });
+  }, []);
+
+  const toggleAccountMenu = useCallback(() => {
+    const next = !accountMenuOpen;
+    if (next) {
+      updateDropdownPosition();
+    }
+    setAccountMenuOpen(next);
+  }, [accountMenuOpen, updateDropdownPosition]);
+
+  useEffect(() => {
+    function handleDocumentClick(event: MouseEvent) {
+      const target = event.target as Node | null;
+      if (!target) return;
+      const insideTrigger = accountDropdownRef.current?.contains(target);
+      const insidePortal = accountMenuPortalRef.current?.contains(target);
+      if (!insideTrigger && !insidePortal) {
+        setAccountMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleDocumentClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleDocumentClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    window.addEventListener("resize", updateDropdownPosition);
+    window.addEventListener("scroll", updateDropdownPosition, {
+      passive: true,
+      capture: true,
+    });
+    return () => {
+      window.removeEventListener("resize", updateDropdownPosition);
+      window.removeEventListener("scroll", updateDropdownPosition, true);
+    };
+  }, [accountMenuOpen, updateDropdownPosition]);
+
+  async function handleLogout(redirectTo = "/") {
+    setAccountMenuOpen(false);
+    setMenuOpen(false);
+    await logout();
+    router.replace(redirectTo);
+    router.refresh();
+  }
 
   async function submitSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -102,16 +234,13 @@ export default function Header() {
     setIsSearching(true);
 
     try {
-      const { supabase } = await import("@/lib/supabase");
-      const { data } = await supabase.auth.getSession();
+      const token = await getValidAccessToken();
 
       await fetch("/api/analytics/event", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(data.session?.access_token
-            ? { Authorization: `Bearer ${data.session.access_token}` }
-            : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           event_type: "search",
@@ -136,7 +265,15 @@ export default function Header() {
           z-index: 40;
           color: #073c2c;
           background: #fffaf0;
-          font-family: Arial, Helvetica, sans-serif;
+          font-family: var(--font-sans-body), "Plus Jakarta Sans", system-ui, sans-serif;
+        }
+
+        .sf-header-top {
+          z-index: 65;
+        }
+
+        .sf-header-trust {
+          z-index: 20;
         }
 
         .sf-promo {
@@ -218,7 +355,8 @@ export default function Header() {
 
         .sf-main {
           position: relative;
-          overflow: hidden;
+          overflow: visible;
+          z-index: 45;
           border-bottom: 1px solid #e5c27c;
           background: linear-gradient(100deg, #fffdf5, #fff4dd);
         }
@@ -227,11 +365,11 @@ export default function Header() {
           position: relative;
           z-index: 1;
           display: grid;
-          grid-template-columns: minmax(350px, 1.2fr) minmax(250px, 1.1fr) auto auto;
+          grid-template-columns: minmax(320px, 1.15fr) minmax(240px, 1.05fr) auto auto auto;
           align-items: center;
-          gap: 17px;
+          gap: 15px;
           max-width: 1600px;
-          min-height: 160px;
+          min-height: 156px;
           margin: auto;
           padding: 20px 25px;
         }
@@ -281,10 +419,10 @@ export default function Header() {
         .sf-brand-name {
           display: block;
           color: #064531;
-          font-family: Georgia, "Times New Roman", serif;
+          font-family: var(--font-display), "Playfair Display", Georgia, serif;
           font-size: clamp(24px, 2.5vw, 38px);
           font-weight: 900;
-          line-height: 1.1;
+          line-height: 1.08;
         }
 
         .sf-subtitle {
@@ -359,6 +497,18 @@ export default function Header() {
           opacity: 0.6;
         }
 
+        .sf-lang-desktop {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .sf-lang-mobile {
+          display: none;
+        }
+
         /* PREMIUM LOGIN BUTTON */
 
         .sf-login {
@@ -417,6 +567,195 @@ export default function Header() {
           transform: translateY(-3px) scale(1.06);
           border-color: #d5a32a;
           background: linear-gradient(145deg, #fff0b0, #ffcf47);
+        }
+
+        .sf-auth-guest {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .sf-register-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 38px;
+          padding: 0 14px;
+          border: 1px solid #07513a;
+          border-radius: 999px;
+          color: #064531;
+          background: white;
+          font-size: 12px;
+          font-weight: 800;
+          text-decoration: none;
+          white-space: nowrap;
+          transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+        }
+
+        .sf-register-btn:hover {
+          background: #07513a;
+          color: white;
+          transform: translateY(-1px);
+        }
+
+        .sf-account-wrap {
+          position: relative;
+        }
+
+        .sf-account-trigger {
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          min-height: 46px;
+          max-width: 240px;
+          padding: 4px 12px 4px 6px;
+          border: 1px solid #c9a34a;
+          border-radius: 999px;
+          color: #064531;
+          background: linear-gradient(145deg, #ffffff, #fff3d0);
+          box-shadow: 0 3px 12px #0000000d;
+          cursor: pointer;
+          font-size: 12px;
+          font-weight: 800;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .sf-account-trigger:hover {
+          border-color: #07513a;
+          box-shadow: 0 4px 14px #0645311c;
+        }
+
+        .sf-account-avatar {
+          display: grid;
+          flex-shrink: 0;
+          width: 34px;
+          height: 34px;
+          place-items: center;
+          border-radius: 50%;
+          color: #ffe38a;
+          background: #064531;
+          font-size: 13px;
+          font-weight: 900;
+        }
+
+        .sf-account-meta {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          min-width: 0;
+          text-align: left;
+        }
+
+        .sf-account-role-tag {
+          color: #9a5b00;
+          font-size: 9px;
+          font-weight: 900;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          line-height: 1.1;
+        }
+
+        .sf-account-name {
+          max-width: 145px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          color: #064531;
+          font-size: 12px;
+          font-weight: 900;
+          line-height: 1.25;
+        }
+
+        .sf-account-chevron {
+          flex-shrink: 0;
+          color: #064531;
+          font-size: 11px;
+        }
+
+        .sf-account-dropdown {
+          position: fixed;
+          z-index: 200;
+          min-width: 235px;
+          max-width: calc(100vw - 16px);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding: 8px;
+          border: 1px solid #e2c583;
+          border-radius: 16px;
+          background: #fffdf7;
+          box-shadow: 0 20px 48px rgba(4, 42, 30, 0.28);
+          pointer-events: auto;
+        }
+
+        .sf-account-dropdown-head {
+          padding: 8px 10px 10px;
+          margin-bottom: 6px;
+          border-bottom: 1px solid #efe1bd;
+        }
+
+        .sf-account-dropdown-head strong {
+          display: block;
+          color: #064531;
+          font-size: 13px;
+          font-weight: 900;
+          word-break: break-word;
+        }
+
+        .sf-account-dropdown-head small {
+          display: block;
+          margin-top: 2px;
+          color: #6b5a42;
+          font-size: 11px;
+          word-break: break-all;
+        }
+
+        .sf-dropdown-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          width: 100%;
+          min-height: 40px;
+          padding: 9px 11px;
+          border: 0;
+          border-radius: 10px;
+          color: #073c2c;
+          background: transparent;
+          cursor: pointer;
+          font-size: 13px;
+          font-weight: 700;
+          text-align: left;
+          text-decoration: none;
+          transition: background 0.15s ease;
+        }
+
+        .sf-dropdown-item-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          min-width: 0;
+        }
+
+        .sf-dropdown-item:hover {
+          background: #f3ebd3;
+        }
+
+        .sf-dropdown-divider {
+          height: 1px;
+          margin: 6px 4px;
+          background: #efe1bd;
+        }
+
+        .sf-dropdown-logout {
+          color: #9f1239;
+        }
+
+        .sf-dropdown-logout:hover {
+          background: #ffe4e6;
+        }
+
+        .sf-mobile-auth {
+          display: none;
         }
 
         @keyframes sf-login-gold-glow {
@@ -504,9 +843,13 @@ export default function Header() {
         /* NAVIGATION */
 
         .sf-nav {
+          position: sticky;
+          top: 0;
+          z-index: 44;
           border-bottom: 3px solid #e9b52e;
           color: #fff9ed;
           background: linear-gradient(100deg, #003c2a, #004832, #003725);
+          box-shadow: 0 8px 24px rgba(0, 34, 24, 0.22);
         }
 
         .sf-nav-inner {
@@ -517,7 +860,7 @@ export default function Header() {
           gap: 10px;
           max-width: 1600px;
           margin: auto;
-          padding: 12px 24px;
+          padding: 10px 24px;
         }
 
         .sf-nav-links,
@@ -525,20 +868,22 @@ export default function Header() {
           display: flex;
           align-items: center;
           flex-wrap: wrap;
-          gap: 7px;
+          gap: 6px;
         }
 
         .sf-nav-link {
           display: inline-flex;
           align-items: center;
-          gap: 7px;
-          min-height: 39px;
-          padding: 0 12px;
+          gap: 6px;
+          min-height: 38px;
+          padding: 0 11px;
           border-radius: 999px;
           color: #fff9ed;
           font-size: 12px;
           font-weight: 800;
           text-decoration: none;
+          white-space: nowrap;
+          flex-shrink: 0;
           transition: background 0.2s ease, color 0.2s ease;
         }
 
@@ -666,7 +1011,7 @@ export default function Header() {
           position: fixed;
           right: 16px;
           bottom: 20px;
-          z-index: 60;
+          z-index: 45;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -719,7 +1064,7 @@ export default function Header() {
           }
 
           .sf-main-inner {
-            grid-template-columns: minmax(280px, 1fr) minmax(220px, 1fr) auto auto;
+            grid-template-columns: minmax(250px, 1fr) minmax(200px, 1fr) auto auto auto;
             gap: 12px;
             padding: 17px;
           }
@@ -741,7 +1086,7 @@ export default function Header() {
 
         @media (max-width: 950px) {
           .sf-main-inner {
-            grid-template-columns: minmax(0, 1fr) auto auto;
+            grid-template-columns: auto minmax(0, 1fr) auto;
           }
 
           .sf-brand {
@@ -753,9 +1098,19 @@ export default function Header() {
             grid-row: 2;
           }
 
-          .sf-login {
+          .sf-lang-desktop {
+            grid-column: 1;
+            grid-row: 3;
+            justify-content: flex-start;
+          }
+
+          .sf-auth-slot {
             grid-column: 2;
             grid-row: 3;
+            justify-self: end;
+          }
+
+          .sf-login {
             flex-direction: row;
           }
 
@@ -881,6 +1236,27 @@ export default function Header() {
             height: 38px;
           }
 
+          .sf-register-btn {
+            display: none;
+          }
+
+          .sf-account-trigger {
+            min-height: 39px;
+            max-width: 170px;
+            padding: 3px 10px 3px 4px;
+          }
+
+          .sf-account-avatar {
+            width: 28px;
+            height: 28px;
+            font-size: 11px;
+          }
+
+          .sf-account-name {
+            max-width: 96px;
+            font-size: 11px;
+          }
+
           .sf-cart {
             min-height: 39px;
             padding: 0 11px;
@@ -894,13 +1270,36 @@ export default function Header() {
           }
 
           .sf-nav-links,
-          .sf-social-links {
+          .sf-social-links,
+          .sf-lang-mobile,
+          .sf-mobile-auth {
             display: none;
           }
 
           .sf-nav-links.is-open,
-          .sf-social-links.is-open {
+          .sf-social-links.is-open,
+          .sf-mobile-auth.is-open {
             display: flex;
+          }
+
+          .sf-mobile-auth.is-open {
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px;
+            border: 1px solid rgba(255, 227, 138, 0.3);
+            border-radius: 12px;
+            background: rgba(0, 38, 27, 0.72);
+          }
+
+          .sf-mobile-auth-user {
+            padding: 4px 8px;
+            color: #ffe38a;
+            font-size: 12px;
+            font-weight: 900;
+          }
+
+          .sf-lang-mobile.is-open {
+            display: block;
           }
 
           .sf-nav-links {
@@ -996,46 +1395,46 @@ export default function Header() {
         }
       `}</style>
 
-      <div className="sf-header">
+      <div className="sf-header sf-header-top">
         {/* TOP PROMOTIONAL BAR */}
-        <section className="sf-promo" aria-label="Swamy Foods highlights">
+        <section className="sf-promo" aria-label={dict.common.brandFull}>
           <div className="sf-promo-inner">
             <div className="sf-promo-item">
               <span className="sf-promo-icon">🚚</span>
               <span>
-                <strong>Freshly Made</strong>
-                <small>Traditional Madugula Halwa</small>
+                <strong>{dict.header.promoFreshTitle}</strong>
+                <small>{dict.header.promoFreshSubtitle}</small>
               </span>
             </div>
 
             <div className="sf-promo-item secondary">
               <span className="sf-promo-icon">🌿</span>
               <span>
-                <strong>Pure Ingredients</strong>
-                <small>Authentic Traditional Taste</small>
+                <strong>{dict.header.promoPureTitle}</strong>
+                <small>{dict.header.promoPureSubtitle}</small>
               </span>
             </div>
 
             <Link href="/shop" className="sf-offer">
               <span className="text-xl">🎁</span>
               <span>
-                <strong>SPECIAL OFFERS</strong>
-                <small>Explore Halwa &amp; Gift Boxes</small>
+                <strong>{dict.header.promoOfferTitle}</strong>
+                <small>{dict.header.promoOfferSubtitle}</small>
               </span>
             </Link>
 
             <div className="sf-promo-item secondary">
               <span className="sf-promo-icon">🛡️</span>
               <span>
-                <strong>Safe Packaging</strong>
-                <small>Carefully Packed Orders</small>
+                <strong>{dict.header.promoSafeTitle}</strong>
+                <small>{dict.header.promoSafeSubtitle}</small>
               </span>
             </div>
 
             <div className="sf-promo-item customer">
               <span className="sf-promo-icon">🎧</span>
               <span>
-                <strong>Customer Support</strong>
+                <strong>{dict.header.promoSupportTitle}</strong>
                 <small>
                   <a
                     href={WHATSAPP_URL}
@@ -1051,14 +1450,14 @@ export default function Header() {
           </div>
         </section>
 
-        {/* MAIN BRAND, LOGO, SEARCH AND CART */}
+        {/* MAIN BRAND, LOGO, SEARCH, LANGUAGE SELECTOR AND CART */}
         <section className="sf-main">
           <div className="sf-main-inner">
-            <Link href="/" className="sf-brand" aria-label="Swamy Foods home">
+            <Link href="/" className="sf-brand" aria-label={dict.common.brandFull}>
               <span className="sf-logo-frame">
                 <Image
                   src="/swamy-foods-logo.png"
-                  alt="Swamy Foods Madugula Halwa logo"
+                  alt={dict.common.brandFull}
                   width={240}
                   height={240}
                   priority
@@ -1067,14 +1466,10 @@ export default function Header() {
               </span>
 
               <span className="sf-brand-copy">
-                <span className="sf-kicker">SWAMY FOODS PRESENTS</span>
-                <span className="sf-brand-name">MADUGULA HALWA</span>
-                <span className="sf-subtitle">
-                  Authentic Traditional Sweets from Andhra Pradesh
-                </span>
-                <span className="sf-motto">
-                  TRADITION　✦　TASTE　✦　TRUST
-                </span>
+                <span className="sf-kicker">{dict.header.kicker}</span>
+                <span className="sf-brand-name">{dict.common.brandSubName}</span>
+                <span className="sf-subtitle">{dict.header.subtitle}</span>
+                <span className="sf-motto">{dict.header.motto}</span>
               </span>
             </Link>
 
@@ -1083,32 +1478,310 @@ export default function Header() {
                 <SearchIcon />
               </span>
               <input
-                aria-label="Search products"
+                aria-label={dict.nav.searchButton}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search halwa, gift boxes, dry fruits..."
+                placeholder={dict.nav.searchPlaceholder}
               />
               <button type="submit" disabled={isSearching || !search.trim()}>
-                {isSearching ? "Searching..." : "Search"}
+                {isSearching ? dict.nav.searching : dict.nav.searchButton}
               </button>
             </form>
 
-            <Link href="/login" className="sf-login">
-              <span className="sf-login-icon">
-                <UserIcon />
-              </span>
-              <span>Login</span>
-            </Link>
+            <div className="sf-lang-desktop">
+              <LanguageSelector variant="header" />
+              <ThemeToggle variant="header" />
+            </div>
+
+            <div className="sf-auth-slot">
+              {menuMode === "guest" ? (
+                <div className="sf-auth-guest">
+                  <Link href={loginHref} className="sf-login">
+                    <span className="sf-login-icon">
+                      <UserIcon />
+                    </span>
+                    <span>{dict.nav.login}</span>
+                  </Link>
+                  <Link href="/register" className="sf-register-btn">
+                    {dict.nav.register}
+                  </Link>
+                </div>
+              ) : (
+                <div className="sf-account-wrap" ref={accountDropdownRef}>
+                  <button
+                    ref={accountTriggerRef}
+                    type="button"
+                    className="sf-account-trigger"
+                    aria-expanded={accountMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label={dict.nav.accountMenu}
+                    title={
+                      menuMode === "retail"
+                        ? dict.nav.myAccount
+                        : dict.nav.accountMenu
+                    }
+                    onClick={toggleAccountMenu}
+                  >
+                    <span className="sf-account-avatar" aria-hidden="true">
+                      {(displayName || "U").charAt(0).toUpperCase()}
+                    </span>
+                    <span className="sf-account-meta">
+                      {menuMode === "business_partner" && (
+                        <span className="sf-account-role-tag">
+                          {dict.auth.businessPartner}
+                        </span>
+                      )}
+                      {menuMode === "admin" && (
+                        <span className="sf-account-role-tag">ADMIN</span>
+                      )}
+                      <span className="sf-account-name">{displayName}</span>
+                    </span>
+                    <span className="sf-account-chevron" aria-hidden="true">
+                      ▾
+                    </span>
+                  </button>
+
+                  {accountMenuOpen &&
+                    dropdownPos &&
+                    typeof document !== "undefined" &&
+                    createPortal(
+                      <div
+                        ref={accountMenuPortalRef}
+                        data-testid="customer-account-dropdown"
+                        className="sf-account-dropdown"
+                        role="menu"
+                        aria-label={dict.nav.accountMenu}
+                        style={{
+                          top: dropdownPos.top,
+                          left: dropdownPos.left,
+                          width: dropdownPos.width,
+                          maxHeight: dropdownPos.maxHeight,
+                        }}
+                      >
+                        <div className="sf-account-dropdown-head">
+                          <strong>{displayName}</strong>
+                          {user?.email && <small>{user.email}</small>}
+                        </div>
+
+                        {menuMode === "retail" && (
+                          <>
+                            <Link
+                              href="/orders"
+                              role="menuitem"
+                              className="sf-dropdown-item"
+                              onClick={() => setAccountMenuOpen(false)}
+                            >
+                              <span className="sf-dropdown-item-label">
+                                <Package className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>{dict.nav.myOrders}</span>
+                              </span>
+                              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
+                            </Link>
+                            <Link
+                              href="/account"
+                              role="menuitem"
+                              className="sf-dropdown-item"
+                              onClick={() => setAccountMenuOpen(false)}
+                            >
+                              <span className="sf-dropdown-item-label">
+                                <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>{dict.nav.myProfile}</span>
+                              </span>
+                              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
+                            </Link>
+                            <Link
+                              href="/account#saved-addresses"
+                              role="menuitem"
+                              className="sf-dropdown-item"
+                              onClick={() => setAccountMenuOpen(false)}
+                            >
+                              <span className="sf-dropdown-item-label">
+                                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>{dict.nav.savedAddresses}</span>
+                              </span>
+                              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
+                            </Link>
+                          </>
+                        )}
+
+                      {menuMode === "business_partner" && (
+                        <>
+                          <Link
+                            href="/partner"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>{dict.nav.partnerDashboard}</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/partner#my-products"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>{dict.nav.manageProducts}</span>
+                            <span>→</span>
+                          </Link>
+                        </>
+                      )}
+
+                      {menuMode === "admin" && (
+                        <>
+                          <Link
+                            href="/admin"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>{dict.nav.adminDashboard}</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/control-center"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>Control Center</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/partners"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>Partners &amp; KYC</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/orders"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>{dict.admin.ordersLink}</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/products"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>{dict.admin.productsLink}</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/categories"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>Categories</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/coupons"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>Coupons</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/reports"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>Reports</span>
+                            <span>→</span>
+                          </Link>
+                          <Link
+                            href="/admin/settings"
+                            role="menuitem"
+                            className="sf-dropdown-item"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            <span>Settings</span>
+                            <span>→</span>
+                          </Link>
+                        </>
+                      )}
+
+                      {menuMode === "pending_partner" && (
+                        <Link
+                          href="/partner"
+                          role="menuitem"
+                          className="sf-dropdown-item"
+                          onClick={() => setAccountMenuOpen(false)}
+                        >
+                          <span>{dict.nav.partnerDashboard}</span>
+                          <span>→</span>
+                        </Link>
+                      )}
+
+                      {menuMode === "unverified" && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="sf-dropdown-item"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            void refreshAuth();
+                          }}
+                        >
+                          <span className="sf-dropdown-item-label">
+                            <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>Refresh Account Role</span>
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
+                        </button>
+                      )}
+
+                      <div className="sf-dropdown-divider" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="sf-dropdown-item sf-dropdown-logout"
+                        onClick={() =>
+                          void handleLogout(
+                            menuMode === "business_partner" ||
+                              menuMode === "pending_partner"
+                              ? "/partner-login"
+                              : "/"
+                          )
+                        }
+                      >
+                        <span className="sf-dropdown-item-label">
+                          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{dict.nav.logout}</span>
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
+                      </button>
+                    </div>,
+                    document.body
+                  )}
+                </div>
+              )}
+            </div>
 
             <Link href="/cart" className="sf-cart">
               <CartIcon />
-              <span>Cart ({cartCount})</span>
+              <span>
+                {dict.nav.cart} ({cartCount})
+              </span>
             </Link>
           </div>
         </section>
+      </div>
 
-        {/* NAVIGATION */}
-        <nav className="sf-nav" aria-label="Main navigation">
+      {/* STICKY NAVIGATION */}
+      <nav className="sf-nav" aria-label="Main navigation">
           <div className="sf-nav-inner">
             <button
               type="button"
@@ -1116,49 +1789,254 @@ export default function Header() {
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              {menuOpen ? "✕  Close Menu" : "☰  Menu"}
+              {menuOpen ? `✕  ${dict.nav.closeMenu}` : `☰  ${dict.nav.menu}`}
             </button>
+
+            <div className={`sf-lang-mobile ${menuOpen ? "is-open" : ""}`}>
+              <div className="space-y-2">
+                <ThemeToggle variant="mobile" />
+                <LanguageSelector variant="mobile" />
+              </div>
+            </div>
+
+            <div className={`sf-mobile-auth ${menuOpen ? "is-open" : ""}`}>
+              {menuMode === "guest" ? (
+                <>
+                  <Link
+                    href={loginHref}
+                    className="sf-nav-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span>🔐</span> {dict.nav.login}
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="sf-nav-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span>✨</span> {dict.nav.register}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <div className="sf-mobile-auth-user">
+                    {displayName}
+                    {menuMode === "business_partner"
+                      ? ` · ${dict.auth.businessPartner}`
+                      : menuMode === "admin"
+                        ? " · Admin"
+                        : ""}
+                  </div>
+
+                  {menuMode === "retail" && (
+                    <>
+                      <Link
+                        href="/orders"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <Package className="h-4 w-4 shrink-0" aria-hidden="true" /> {dict.nav.myOrders}
+                      </Link>
+                      <Link
+                        href="/account"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <User className="h-4 w-4 shrink-0" aria-hidden="true" /> {dict.nav.myProfile}
+                      </Link>
+                      <Link
+                        href="/account#saved-addresses"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" /> {dict.nav.savedAddresses}
+                      </Link>
+                    </>
+                  )}
+
+                  {menuMode === "business_partner" && (
+                    <>
+                      <Link
+                        href="/partner"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>🏪</span> {dict.nav.partnerDashboard}
+                      </Link>
+                      <Link
+                        href="/partner#my-products"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>🛍</span> {dict.nav.manageProducts}
+                      </Link>
+                    </>
+                  )}
+
+                  {menuMode === "admin" && (
+                    <>
+                      <Link
+                        href="/admin"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>🛡️</span> {dict.nav.adminDashboard}
+                      </Link>
+                      <Link
+                        href="/admin/control-center"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>⚙️</span> Control Center
+                      </Link>
+                      <Link
+                        href="/admin/partners"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>🏪</span> Partners &amp; KYC
+                      </Link>
+                      <Link
+                        href="/admin/orders"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>📦</span> {dict.admin.ordersLink}
+                      </Link>
+                      <Link
+                        href="/admin/products"
+                        className="sf-nav-link"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>🛍</span> {dict.admin.productsLink}
+                      </Link>
+                    </>
+                  )}
+
+                  {menuMode === "unverified" && (
+                    <button
+                      type="button"
+                      className="sf-nav-link text-left"
+                      style={{
+                        background: "transparent",
+                        border: 0,
+                        cursor: "pointer",
+                      }}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void refreshAuth();
+                      }}
+                    >
+                      <span>↻</span> Refresh Account Role
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="sf-nav-link text-left"
+                    style={{
+                      background: "transparent",
+                      border: 0,
+                      cursor: "pointer",
+                      color: "#fecdd3",
+                    }}
+                    onClick={() =>
+                      void handleLogout(
+                        menuMode === "business_partner" ||
+                          menuMode === "pending_partner"
+                          ? "/partner-login"
+                          : "/"
+                      )
+                    }
+                  >
+                    <span>↪</span> {dict.nav.logout}
+                  </button>
+                </>
+              )}
+            </div>
 
             <div className={`sf-nav-links ${menuOpen ? "is-open" : ""}`}>
               <Link
                 href="/"
-                className="sf-nav-link active"
+                className={`sf-nav-link ${pathname === "/" ? "active" : ""}`}
                 onClick={() => setMenuOpen(false)}
               >
-                <span>⌂</span> Home
+                <span>⌂</span> {dict.nav.home}
               </Link>
 
               <Link
                 href="/shop"
+                className={`sf-nav-link ${pathname?.startsWith("/shop") ? "active" : ""}`}
+                onClick={() => setMenuOpen(false)}
+              >
+                <span>🛍</span> {dict.nav.shopHalwa}
+              </Link>
+
+              <Link
+                href="/#gift-collections"
                 className="sf-nav-link"
                 onClick={() => setMenuOpen(false)}
               >
-                <span>🛍</span> Shop Halwa
+                <span>🎁</span> Gift Boxes
               </Link>
 
-              <a
+              <Link
+                href="/#build-your-box"
+                className="sf-nav-link"
+                onClick={() => setMenuOpen(false)}
+              >
+                <span>✦</span> Build Your Box
+              </Link>
+
+              {menuMode === "business_partner" ? (
+                <Link
+                  href="/partner"
+                  className={`sf-nav-link ${pathname?.startsWith("/partner") ? "active" : ""}`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span>🏪</span> {dict.nav.partnerDashboard}
+                </Link>
+              ) : menuMode === "admin" ? (
+                <Link
+                  href="/admin"
+                  className={`sf-nav-link ${pathname?.startsWith("/admin") ? "active" : ""}`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span>🛡️</span> {dict.nav.adminDashboard}
+                </Link>
+              ) : (
+                <Link
+                  href="/orders"
+                  className={`sf-nav-link ${pathname?.startsWith("/orders") ? "active" : ""}`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span>📦</span> {dict.nav.myOrders}
+                </Link>
+              )}
+
+              <Link
                 href="/#our-story"
                 className="sf-nav-link"
                 onClick={() => setMenuOpen(false)}
               >
-                <span>▤</span> Our Story
-              </a>
+                <span>▤</span> {dict.nav.ourStory}
+              </Link>
 
-              <a
-                href="/#speciality"
-                className="sf-nav-link"
+              <Link
+                href="/faq"
+                className={`sf-nav-link ${pathname?.startsWith("/faq") ? "active" : ""}`}
                 onClick={() => setMenuOpen(false)}
               >
-                <span>★</span> Our Speciality
-              </a>
+                <span>?</span> {dict.nav.faq}
+              </Link>
 
-              <a
-                href="/#contact"
-                className="sf-nav-link"
+              <Link
+                href="/contact"
+                className={`sf-nav-link ${pathname?.startsWith("/contact") ? "active" : ""}`}
                 onClick={() => setMenuOpen(false)}
               >
-                <span>☎</span> Contact
-              </a>
+                <span>☎</span> {dict.nav.contact}
+              </Link>
             </div>
 
             <div className={`sf-social-links ${menuOpen ? "is-open" : ""}`}>
@@ -1168,11 +2046,11 @@ export default function Header() {
                 rel="noopener noreferrer"
                 className="sf-contact sf-whatsapp"
               >
-                <WhatsAppIcon /> WhatsApp
+                <WhatsAppIcon /> {dict.common.whatsapp}
               </a>
 
               <a href={`tel:${PHONE_NUMBER}`} className="sf-contact sf-call">
-                <PhoneIcon /> Call Us
+                <PhoneIcon /> {dict.common.callUs}
               </a>
 
               <a
@@ -1180,9 +2058,9 @@ export default function Header() {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="sf-contact sf-instagram"
-                aria-label="Instagram"
+                aria-label={dict.common.instagram}
               >
-                <SocialIcon type="instagram" /> Instagram
+                <SocialIcon type="instagram" /> {dict.common.instagram}
               </a>
 
               <a
@@ -1190,54 +2068,55 @@ export default function Header() {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="sf-contact sf-facebook"
-                aria-label="Facebook"
+                aria-label={dict.common.facebook}
               >
-                <SocialIcon type="facebook" /> Facebook
+                <SocialIcon type="facebook" /> {dict.common.facebook}
               </a>
             </div>
           </div>
         </nav>
 
-        {/* TRUST STRIP */}
-        <section className="sf-trust" aria-label="Shopping benefits">
+      {/* TRUST STRIP */}
+      <div className="sf-header sf-header-trust">
+        <section className="sf-trust" aria-label={dict.common.brandFull}>
           <div className="sf-trust-inner">
             <div className="sf-trust-item">
               <span className="sf-trust-icon">🌿</span>
               <span className="sf-trust-copy">
-                <strong>100% Fresh</strong>
-                <small>Made with care</small>
+                <strong>{dict.header.trust1Title}</strong>
+                <small>{dict.header.trust1Subtitle}</small>
               </span>
             </div>
 
             <div className="sf-trust-item">
               <span className="sf-trust-icon">🥜</span>
               <span className="sf-trust-copy">
-                <strong>Premium Ingredients</strong>
-                <small>Rich taste &amp; quality</small>
+                <strong>{dict.header.trust2Title}</strong>
+                <small>{dict.header.trust2Subtitle}</small>
               </span>
             </div>
 
             <div className="sf-trust-item">
               <span className="sf-trust-icon">🎁</span>
               <span className="sf-trust-copy">
-                <strong>Beautiful Packaging</strong>
-                <small>Great for gifting</small>
+                <strong>{dict.header.trust3Title}</strong>
+                <small>{dict.header.trust3Subtitle}</small>
               </span>
             </div>
 
             <div className="sf-trust-item">
               <span className="sf-trust-icon">🚚</span>
               <span className="sf-trust-copy">
-                <strong>Delivery Options</strong>
-                <small>Check at checkout</small>
+                <strong>{dict.header.trust4Title}</strong>
+                <small>{dict.header.trust4Subtitle}</small>
               </span>
             </div>
 
             <div className="sf-trust-item">
               <span className="sf-trust-icon">🛡️</span>
               <span className="sf-trust-copy">
-                <strong>Secure Shopping</strong>
-                <small>Protected checkout</small>
+                <strong>{dict.header.trust5Title}</strong>
+                <small>{dict.header.trust5Subtitle}</small>
               </span>
             </div>
           </div>
@@ -1250,8 +2129,8 @@ export default function Header() {
           href={WHATSAPP_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="WhatsApp"
-          title="WhatsApp"
+          aria-label={dict.common.whatsapp}
+          title={dict.common.whatsapp}
           className="sf-float-wa"
         >
           <WhatsAppIcon size={27} />
@@ -1259,8 +2138,8 @@ export default function Header() {
 
         <a
           href={`tel:${PHONE_NUMBER}`}
-          aria-label="Call Swamy Foods"
-          title="Call Us"
+          aria-label={dict.common.callUs}
+          title={dict.common.callUs}
           className="sf-float-call"
         >
           <PhoneIcon size={19} />
@@ -1270,8 +2149,8 @@ export default function Header() {
           href={INSTAGRAM_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Instagram"
-          title="Instagram"
+          aria-label={dict.common.instagram}
+          title={dict.common.instagram}
           className="sf-float-instagram"
         >
           <SocialIcon type="instagram" />
@@ -1281,8 +2160,8 @@ export default function Header() {
           href={FACEBOOK_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Facebook"
-          title="Facebook"
+          aria-label={dict.common.facebook}
+          title={dict.common.facebook}
           className="sf-float-facebook"
         >
           <SocialIcon type="facebook" />

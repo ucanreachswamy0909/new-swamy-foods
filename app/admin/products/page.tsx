@@ -2,13 +2,25 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
+import { FileSpreadsheet, History, Store } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { useTheme } from "@/components/theme/ThemeProvider";
+import LanguageSelector from "@/components/i18n/LanguageSelector";
+import type { ProductTranslationsMap } from "@/lib/i18n";
+import AdminBulkProductImportModal, {
+  type BulkSellerOption,
+} from "@/components/admin/AdminBulkProductImportModal";
+import AdminProductHistoryModal from "@/components/admin/AdminProductHistoryModal";
 
 type Product = {
   id: string;
@@ -23,13 +35,35 @@ type Product = {
   sf_halwa_type?: string | null;
   sf_weight_grams?: number | null;
   sf_packaging?: string | null;
+  sf_length_cm?: number | null;
+  sf_breadth_cm?: number | null;
+  sf_height_cm?: number | null;
   sf_mrp?: number | null;
   sf_accepting_orders?: boolean | null;
   sf_out_of_stock?: boolean | null;
+  sf_ingredients?: string | null;
+  sf_product_info?: string | null;
+  sf_packaging_details?: string | null;
+  sf_shipping_info?: string | null;
+  sf_translations?: ProductTranslationsMap | null;
+  owner_id?: string | null;
+  seller_id?: string | null;
+  seller_business_name?: string | null;
+  sku?: string | null;
+  approval_status?: string | null;
   deleted_at?: string | null;
 };
 
+type CategoryOption = {
+  id: string;
+  name: string;
+  slug: string;
+  is_active?: boolean;
+};
+
 type ProductForm = {
+  sellerUserId: string;
+  sku: string;
   name: string;
   description: string;
   price: string;
@@ -41,13 +75,28 @@ type ProductForm = {
   weightGrams: string;
   packaging: string;
   variantGroup: string;
+  lengthCm: string;
+  breadthCm: string;
+  heightCm: string;
   acceptingOrders: boolean;
   outOfStock: boolean;
+  ingredients: string;
+  productInfo: string;
+  packagingDetails: string;
+  shippingInfo: string;
+  teName: string;
+  teDescription: string;
+  teIngredients: string;
+  hiName: string;
+  hiDescription: string;
+  hiIngredients: string;
 };
 
 type Filter = "all" | "visible" | "hidden" | "low" | "out";
 
 const empty: ProductForm = {
+  sellerUserId: "first_party",
+  sku: "",
   name: "",
   description: "",
   price: "",
@@ -59,8 +108,21 @@ const empty: ProductForm = {
   weightGrams: "",
   packaging: "",
   variantGroup: "",
+  lengthCm: "",
+  breadthCm: "",
+  heightCm: "",
   acceptingOrders: true,
   outOfStock: false,
+  ingredients: "",
+  productInfo: "",
+  packagingDetails: "",
+  shippingInfo: "",
+  teName: "",
+  teDescription: "",
+  teIngredients: "",
+  hiName: "",
+  hiDescription: "",
+  hiIngredients: "",
 };
 
 const halwaTypes = [
@@ -81,8 +143,77 @@ const weights = [
 const money = (value: number) =>
   `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
+type PageTokens = {
+  panel: string;
+  text: string;
+  muted: string;
+};
+
+function Panel({
+  title,
+  children,
+  page,
+  className = "",
+}: {
+  title: string;
+  children: ReactNode;
+  page: PageTokens;
+  className?: string;
+}) {
+  return (
+    <section
+      className={`rounded-2xl border p-5 shadow-sm ${page.panel} ${className}`}
+    >
+      <h2 className={`mb-4 text-base font-black ${page.text}`}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Metric({
+  title,
+  value,
+  detail,
+  icon,
+  accent,
+  page,
+  dark,
+}: {
+  title: string;
+  value: string | number;
+  detail: string;
+  icon: string;
+  accent: string;
+  page: PageTokens;
+  dark: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-2xl border p-4 sm:p-5 ${
+        dark ? "border-white/10 bg-white/[0.035]" : "border-stone-200 bg-white"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-xs font-semibold ${page.muted}`}>{title}</p>
+        <span
+          className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg ${accent}`}
+        >
+          {icon}
+        </span>
+      </div>
+      <p className={`mt-4 text-2xl font-black ${page.text}`}>{value}</p>
+      <p className={`mt-1 text-[10px] ${page.muted}`}>{detail}</p>
+    </div>
+  );
+}
+
 export default function AdminProductsPage() {
+  const router = useRouter();
+  const { logout: authLogout } = useAuth();
+  const { dict } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [sellers, setSellers] = useState<BulkSellerOption[]>([]);
   const [form, setForm] = useState<ProductForm>(empty);
   const [editing, setEditing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,30 +221,44 @@ export default function AdminProductsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const { theme, setTheme } = useTheme();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [sellerFilter, setSellerFilter] = useState("all");
   const [showTrash, setShowTrash] = useState(false);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [historyProduct, setHistoryProduct] = useState<{ id: string; name: string } | null>(null);
 
   const dark = theme === "dark";
 
+  // Honor ?seller=<user_id> deep-link from Admin Seller Management ("Add Product for Seller")
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("sf-product-admin-theme");
-      if (saved === "light" || saved === "dark") setTheme(saved);
-    } catch {
-      // Keep the default theme if browser storage is unavailable.
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const sellerParam = params.get("seller")?.trim();
+        if (sellerParam) {
+          setForm((prev) => ({ ...prev, sellerUserId: sellerParam }));
+          setSellerFilter(sellerParam);
+        }
+      } catch {
+        // ignore
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("sf-product-admin-theme", theme);
-    } catch {
-      // Theme still works for this page session.
-    }
-  }, [theme]);
+  const getToken = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Please sign in as admin.");
+    return token;
+  }, []);
 
   async function api(path: string, init: RequestInit = {}) {
     const { data } = await supabase.auth.getSession();
@@ -139,19 +284,34 @@ export default function AdminProductsPage() {
     return json;
   }
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
       const { data } = await supabase.auth.getSession();
+      const accessToken = data.session?.access_token || "";
 
-      const res = await fetch(showTrash ? "/api/products?trash=true" : "/api/products", {
-        headers: {
-          Authorization: `Bearer ${data.session?.access_token || ""}`,
-        },
-        cache: "no-store",
-      });
+      const [res, catRes, partnersRes] = await Promise.all([
+        fetch(showTrash ? "/api/products?trash=true" : "/api/products", {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          cache: "no-store",
+        }),
+        accessToken
+          ? fetch("/api/admin/categories", {
+              headers: { Authorization: `Bearer ${accessToken}` },
+              cache: "no-store",
+            }).catch(() => null)
+          : Promise.resolve(null),
+        accessToken
+          ? fetch("/api/admin/partners", {
+              headers: { Authorization: `Bearer ${accessToken}` },
+              cache: "no-store",
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
 
       const json = await res.json();
 
@@ -160,21 +320,55 @@ export default function AdminProductsPage() {
       }
 
       setProducts(Array.isArray(json.products) ? json.products : []);
+
+      if (catRes && catRes.ok) {
+        const catJson = await catRes.json().catch(() => null);
+        if (catJson?.success && Array.isArray(catJson.categories)) {
+          setCategories(catJson.categories);
+        }
+      }
+
+      if (partnersRes && partnersRes.ok) {
+        const pJson = await partnersRes.json().catch(() => null);
+        if (pJson?.success && Array.isArray(pJson.partners)) {
+          const validSellers: BulkSellerOption[] = (
+            pJson.partners as Array<Record<string, unknown>>
+          )
+            .filter((p) => typeof p.user_id === "string" && p.user_id.trim())
+            .map((p) => ({
+              user_id: String(p.user_id),
+              seller_code: String(p.seller_code || "SELLER"),
+              business_name: String(p.business_name || p.owner_name || "Business Partner"),
+              status: String(p.status || "pending_approval"),
+            }));
+          setSellers(validSellers);
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load products");
     } finally {
       setLoading(false);
     }
-  }
+  }, [showTrash]);
 
   useEffect(() => {
-    void load();
-  }, [showTrash]);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
+  }, [load]);
 
   function beginEdit(p: Product) {
     setEditing(p.id);
+    const te = p.sf_translations?.te;
+    const hi = p.sf_translations?.hi;
 
     setForm({
+      sellerUserId: p.owner_id || p.seller_id || "first_party",
+      sku: p.sku || "",
       name: p.name || "",
       description: p.description || "",
       price: String(p.price ?? ""),
@@ -187,8 +381,21 @@ export default function AdminProductsPage() {
         p.sf_weight_grams == null ? "" : String(p.sf_weight_grams),
       packaging: p.sf_packaging || "",
       variantGroup: p.sf_variant_group || "",
+      lengthCm: p.sf_length_cm == null ? "" : String(p.sf_length_cm),
+      breadthCm: p.sf_breadth_cm == null ? "" : String(p.sf_breadth_cm),
+      heightCm: p.sf_height_cm == null ? "" : String(p.sf_height_cm),
       acceptingOrders: p.sf_accepting_orders !== false,
       outOfStock: p.sf_out_of_stock === true,
+      ingredients: p.sf_ingredients || "",
+      productInfo: p.sf_product_info || "",
+      packagingDetails: p.sf_packaging_details || "",
+      shippingInfo: p.sf_shipping_info || "",
+      teName: te?.name || "",
+      teDescription: te?.description || "",
+      teIngredients: te?.ingredients || "",
+      hiName: hi?.name || "",
+      hiDescription: hi?.description || "",
+      hiIngredients: hi?.ingredients || "",
     });
 
     setMessage("");
@@ -239,11 +446,46 @@ export default function AdminProductsPage() {
         throw new Error("Please select a valid Halwa type.");
       }
 
-      if (
-        form.weightGrams &&
-        !weights.some((x) => x.value === form.weightGrams)
-      ) {
-        throw new Error("Please select a valid weight.");
+      if (form.weightGrams.trim() !== "") {
+        const parsedWeight = Number(form.weightGrams);
+        if (
+          !Number.isInteger(parsedWeight) ||
+          parsedWeight < 1 ||
+          parsedWeight > 100000
+        ) {
+          throw new Error(
+            "Product weight must be a whole number between 1 and 100,000 grams."
+          );
+        }
+      }
+
+      const hasLen = form.lengthCm.trim() !== "";
+      const hasBrd = form.breadthCm.trim() !== "";
+      const hasHgt = form.heightCm.trim() !== "";
+      if ((hasLen || hasBrd || hasHgt) && !(hasLen && hasBrd && hasHgt)) {
+        throw new Error(
+          "Enter all three package dimensions (Length, Breadth, and Height in cm), or leave all three blank."
+        );
+      }
+      if (hasLen && hasBrd && hasHgt) {
+        const l = Number(form.lengthCm);
+        const b = Number(form.breadthCm);
+        const h = Number(form.heightCm);
+        if (
+          !Number.isFinite(l) ||
+          !Number.isFinite(b) ||
+          !Number.isFinite(h) ||
+          l <= 0 ||
+          b <= 0 ||
+          h <= 0 ||
+          l > 300 ||
+          b > 300 ||
+          h > 300
+        ) {
+          throw new Error(
+            "Package dimensions (Length, Breadth, Height) must each be greater than 0 and up to 300 cm."
+          );
+        }
       }
 
       if (
@@ -253,7 +495,44 @@ export default function AdminProductsPage() {
         throw new Error("Please select valid packaging.");
       }
 
+      const sfTranslations: ProductTranslationsMap = {};
+      if (
+        form.teName.trim() ||
+        form.teDescription.trim() ||
+        form.teIngredients.trim()
+      ) {
+        sfTranslations.te = {
+          ...(form.teName.trim() ? { name: form.teName.trim() } : {}),
+          ...(form.teDescription.trim()
+            ? { description: form.teDescription.trim() }
+            : {}),
+          ...(form.teIngredients.trim()
+            ? { ingredients: form.teIngredients.trim() }
+            : {}),
+        };
+      }
+      if (
+        form.hiName.trim() ||
+        form.hiDescription.trim() ||
+        form.hiIngredients.trim()
+      ) {
+        sfTranslations.hi = {
+          ...(form.hiName.trim() ? { name: form.hiName.trim() } : {}),
+          ...(form.hiDescription.trim()
+            ? { description: form.hiDescription.trim() }
+            : {}),
+          ...(form.hiIngredients.trim()
+            ? { ingredients: form.hiIngredients.trim() }
+            : {}),
+        };
+      }
+
+      const hasTranslationPayload =
+        Object.keys(sfTranslations).length > 0 || Boolean(editing);
+
       const payload = {
+        seller_user_id: form.sellerUserId || "first_party",
+        sku: form.sku.trim() || null,
         name: form.name.trim(),
         description: form.description.trim(),
         price,
@@ -261,28 +540,52 @@ export default function AdminProductsPage() {
         image_url: form.image_url.trim(),
         category: form.category.trim() || "Halwa",
         sf_halwa_type: form.halwaType || null,
-        sf_weight_grams: form.weightGrams
+        sf_weight_grams: form.weightGrams.trim()
           ? Number(form.weightGrams)
           : null,
         sf_packaging: form.packaging || null,
         sf_variant_group: form.variantGroup.trim() || null,
+        sf_length_cm: hasLen ? Number(form.lengthCm) : null,
+        sf_breadth_cm: hasBrd ? Number(form.breadthCm) : null,
+        sf_height_cm: hasHgt ? Number(form.heightCm) : null,
         sf_mrp: mrp,
         sf_accepting_orders: form.acceptingOrders,
         sf_out_of_stock: form.outOfStock,
+        ...(form.ingredients.trim() || editing
+          ? { sf_ingredients: form.ingredients.trim() || null }
+          : {}),
+        ...(form.productInfo.trim() || editing
+          ? { sf_product_info: form.productInfo.trim() || null }
+          : {}),
+        ...(form.packagingDetails.trim() || editing
+          ? { sf_packaging_details: form.packagingDetails.trim() || null }
+          : {}),
+        ...(form.shippingInfo.trim() || editing
+          ? { sf_shipping_info: form.shippingInfo.trim() || null }
+          : {}),
+        ...(hasTranslationPayload ? { sf_translations: sfTranslations } : {}),
       };
 
       if (editing) {
-        await api("/api/products", {
+        const res = await api("/api/products", {
           method: "PATCH",
           body: JSON.stringify({ id: editing, ...payload }),
         });
-        setMessage("Product updated successfully.");
+        setMessage(
+          res.warning
+            ? `Product updated. (${res.warning})`
+            : "Product updated successfully."
+        );
       } else {
-        await api("/api/products", {
+        const res = await api("/api/products", {
           method: "POST",
           body: JSON.stringify(payload),
         });
-        setMessage("Product added successfully.");
+        setMessage(
+          res.warning
+            ? `Product added. (${res.warning})`
+            : "Product added successfully."
+        );
       }
 
       reset();
@@ -367,8 +670,8 @@ export default function AdminProductsPage() {
   }
 
   async function logout() {
-    await supabase.auth.signOut();
-    window.location.href = "/login";
+    await authLogout();
+    router.replace("/login");
   }
 
   function update<K extends keyof ProductForm>(
@@ -415,6 +718,8 @@ export default function AdminProductsPage() {
         !query ||
         [
           p.name,
+          p.sku,
+          p.seller_business_name,
           p.description,
           p.category,
           p.sf_halwa_type,
@@ -429,6 +734,11 @@ export default function AdminProductsPage() {
       const matchesType =
         typeFilter === "all" || p.sf_halwa_type === typeFilter;
 
+      const ownerKey = p.owner_id || p.seller_id || "first_party";
+      const matchesSeller =
+        sellerFilter === "all" ||
+        (sellerFilter === "first_party" ? !p.owner_id && !p.seller_id : ownerKey === sellerFilter);
+
       const stock = Number(p.stock || 0);
 
       const matchesFilter =
@@ -441,9 +751,9 @@ export default function AdminProductsPage() {
           p.sf_out_of_stock !== true) ||
         (filter === "out" && (stock <= 0 || p.sf_out_of_stock === true));
 
-      return matchesSearch && matchesType && matchesFilter;
+      return matchesSearch && matchesType && matchesSeller && matchesFilter;
     });
-  }, [products, search, filter, typeFilter]);
+  }, [products, search, filter, typeFilter, sellerFilter]);
 
   const page = dark
     ? {
@@ -476,58 +786,6 @@ export default function AdminProductsPage() {
   const inputClass = `mt-1.5 w-full rounded-xl border px-3.5 py-3 text-sm font-normal outline-none transition focus:ring-2 focus:ring-emerald-500/15 ${page.field}`;
   const labelClass = `block text-xs font-bold ${page.sub}`;
 
-  function Panel({
-    title,
-    children,
-    className = "",
-  }: {
-    title: string;
-    children: ReactNode;
-    className?: string;
-  }) {
-    return (
-      <section
-        className={`rounded-2xl border p-5 shadow-sm ${page.panel} ${className}`}
-      >
-        <h2 className={`mb-4 text-base font-black ${page.text}`}>{title}</h2>
-        {children}
-      </section>
-    );
-  }
-
-  function Metric({
-    title,
-    value,
-    detail,
-    icon,
-    accent,
-  }: {
-    title: string;
-    value: string | number;
-    detail: string;
-    icon: string;
-    accent: string;
-  }) {
-    return (
-      <div
-        className={`rounded-2xl border p-4 sm:p-5 ${
-          dark ? "border-white/10 bg-white/[0.035]" : "border-stone-200 bg-white"
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <p className={`text-xs font-semibold ${page.muted}`}>{title}</p>
-          <span
-            className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg ${accent}`}
-          >
-            {icon}
-          </span>
-        </div>
-        <p className={`mt-4 text-2xl font-black ${page.text}`}>{value}</p>
-        <p className={`mt-1 text-[10px] ${page.muted}`}>{detail}</p>
-      </div>
-    );
-  }
-
   return (
     <main className={`min-h-screen transition-colors duration-300 ${page.bg} ${page.text}`}>
       <header className={`sticky top-0 z-30 border-b backdrop-blur-xl ${page.header}`}>
@@ -551,8 +809,10 @@ export default function AdminProductsPage() {
               href="/admin"
               className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${page.button}`}
             >
-              ← Dashboard
+              ← {dict.admin.backToDashboard}
             </a>
+
+            <LanguageSelector variant="compact" />
 
             <button
               type="button"
@@ -565,7 +825,7 @@ export default function AdminProductsPage() {
               }`}
             >
               <span>{dark ? "☀️" : "🌙"}</span>
-              {dark ? "Light Mode" : "Dark Mode"}
+              {dark ? dict.common.lightMode : dict.common.darkMode}
             </button>
 
             <button
@@ -573,7 +833,7 @@ export default function AdminProductsPage() {
               onClick={() => void logout()}
               className="rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 px-4 py-2.5 text-xs font-black text-emerald-950 transition hover:brightness-105"
             >
-              Sign out ↗
+              {dict.admin.signOut} ↗
             </button>
           </div>
         </div>
@@ -610,14 +870,24 @@ export default function AdminProductsPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void load()}
-                disabled={loading}
-                className="rounded-xl bg-emerald-500 px-5 py-3 text-xs font-black text-[#052016] transition hover:bg-emerald-400 disabled:opacity-50"
-              >
-                {loading ? "Refreshing..." : "↻ Refresh Products"}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkImportOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-xs font-black text-[#151006] transition hover:bg-amber-300"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Bulk CSV / Excel Import
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void load()}
+                  disabled={loading}
+                  className="rounded-xl bg-emerald-500 px-5 py-3 text-xs font-black text-[#052016] transition hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  {loading ? "Refreshing..." : "↻ Refresh Products"}
+                </button>
+              </div>
             </div>
 
             <div className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -627,6 +897,8 @@ export default function AdminProductsPage() {
                 detail="Products in your catalog"
                 icon="▦"
                 accent="bg-emerald-500/10 text-emerald-500"
+                page={page}
+                dark={dark}
               />
               <Metric
                 title="Visible Products"
@@ -634,6 +906,8 @@ export default function AdminProductsPage() {
                 detail="Currently marked visible"
                 icon="✓"
                 accent="bg-sky-500/10 text-sky-500"
+                page={page}
+                dark={dark}
               />
               <Metric
                 title="Low Stock"
@@ -641,6 +915,8 @@ export default function AdminProductsPage() {
                 detail="1–10 units remaining"
                 icon="!"
                 accent="bg-amber-500/10 text-amber-500"
+                page={page}
+                dark={dark}
               />
               <Metric
                 title="Stock Units"
@@ -648,6 +924,8 @@ export default function AdminProductsPage() {
                 detail={`${outCount} products out of stock · ${hiddenCount} hidden`}
                 icon="◇"
                 accent="bg-violet-500/10 text-violet-500"
+                page={page}
+                dark={dark}
               />
             </div>
           </div>
@@ -677,13 +955,38 @@ export default function AdminProductsPage() {
         )}
 
         <div className="mt-6 grid items-start gap-5 xl:grid-cols-[390px_minmax(0,1fr)]">
-          <Panel title={editing ? "✎ Edit Product" : "＋ Add a Product"}>
+          <Panel title={editing ? "✎ Edit Product" : "＋ Add a Product"} page={page}>
             <p className={`-mt-2 mb-5 text-xs leading-5 ${page.muted}`}>
               Add product details carefully. Existing products can be edited
               without changing their IDs.
             </p>
 
             <form onSubmit={submit} className="space-y-4">
+              {/* Strict Product Seller Ownership Selector */}
+              <label className={labelClass}>
+                <span className="inline-flex items-center gap-1.5">
+                  <Store className="h-3.5 w-3.5 text-amber-500" />
+                  Product Owner / Seller *
+                </span>
+                <select
+                  value={form.sellerUserId}
+                  onChange={(e) => update("sellerUserId", e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="first_party">
+                    SWAMY FOODS (Official First-Party Store)
+                  </option>
+                  {sellers.map((s) => (
+                    <option key={s.user_id} value={s.user_id}>
+                      {s.business_name} ({s.seller_code}) — {s.status}
+                    </option>
+                  ))}
+                </select>
+                <span className={`mt-1 block text-[10px] font-normal ${page.muted}`}>
+                  Admin-added products are strictly locked to the selected Seller ID.
+                </span>
+              </label>
+
               <label className={labelClass}>
                 Product Name *
                 <input
@@ -692,6 +995,16 @@ export default function AdminProductsPage() {
                   onChange={(e) => update("name", e.target.value)}
                   className={inputClass}
                   placeholder="e.g. Madugula Badam Halwa"
+                />
+              </label>
+
+              <label className={labelClass}>
+                SKU Code (Optional — used for duplicate check)
+                <input
+                  value={form.sku}
+                  onChange={(e) => update("sku", e.target.value)}
+                  className={inputClass}
+                  placeholder="e.g. SF-BADAM-500-REG"
                 />
               </label>
 
@@ -724,19 +1037,33 @@ export default function AdminProductsPage() {
                 </label>
 
                 <label className={labelClass}>
-                  Weight
-                  <select
+                  Weight (grams)
+                  <input
+                    type="number"
+                    min="1"
+                    max="100000"
+                    step="1"
                     value={form.weightGrams}
                     onChange={(e) => update("weightGrams", e.target.value)}
                     className={inputClass}
-                  >
-                    <option value="">Not assigned / Select</option>
+                    placeholder="e.g. 500"
+                  />
+                  <div className="mt-1.5 flex flex-wrap gap-1">
                     {weights.map((item) => (
-                      <option key={item.value} value={item.value}>
+                      <button
+                        key={item.value}
+                        type="button"
+                        onClick={() => update("weightGrams", item.value)}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                          form.weightGrams === item.value
+                            ? "border-emerald-500 bg-emerald-500/20 text-emerald-400"
+                            : `${page.line} ${page.button}`
+                        }`}
+                      >
                         {item.label}
-                      </option>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </label>
 
                 <label className={labelClass}>
@@ -754,13 +1081,82 @@ export default function AdminProductsPage() {
 
                 <label className={labelClass}>
                   Category
-                  <input
-                    value={form.category}
-                    onChange={(e) => update("category", e.target.value)}
-                    className={inputClass}
-                    placeholder="Halwa"
-                  />
+                  {categories.length > 0 ? (
+                    <select
+                      value={form.category}
+                      onChange={(e) => update("category", e.target.value)}
+                      className={inputClass}
+                    >
+                      {form.category &&
+                        !categories.some((c) => c.name === form.category) && (
+                          <option value={form.category}>{form.category}</option>
+                        )}
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.name}>
+                          {cat.name}
+                          {cat.is_active === false ? " (Inactive)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={form.category}
+                      onChange={(e) => update("category", e.target.value)}
+                      className={inputClass}
+                      placeholder="Halwa"
+                    />
+                  )}
                 </label>
+              </div>
+
+              <div className={`rounded-xl border p-3.5 ${page.line} ${page.soft}`}>
+                <p className={`text-xs font-bold ${page.sub}`}>
+                  Package Dimensions (cm) — Shiprocket Volumetric Weight
+                </p>
+                <p className={`mt-0.5 text-[10px] ${page.muted}`}>
+                  Enter all three (L × B × H) for accurate volumetric billing, or leave all blank to use default parcel dimensions.
+                </p>
+                <div className="mt-2.5 grid grid-cols-3 gap-2">
+                  <label className={labelClass}>
+                    Length (cm)
+                    <input
+                      type="number"
+                      min="0.01"
+                      max="300"
+                      step="0.01"
+                      value={form.lengthCm}
+                      onChange={(e) => update("lengthCm", e.target.value)}
+                      className={inputClass}
+                      placeholder="20"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    Breadth (cm)
+                    <input
+                      type="number"
+                      min="0.01"
+                      max="300"
+                      step="0.01"
+                      value={form.breadthCm}
+                      onChange={(e) => update("breadthCm", e.target.value)}
+                      className={inputClass}
+                      placeholder="15"
+                    />
+                  </label>
+                  <label className={labelClass}>
+                    Height (cm)
+                    <input
+                      type="number"
+                      min="0.01"
+                      max="300"
+                      step="0.01"
+                      value={form.heightCm}
+                      onChange={(e) => update("heightCm", e.target.value)}
+                      className={inputClass}
+                      placeholder="10"
+                    />
+                  </label>
+                </div>
               </div>
 
               <label className={labelClass}>
@@ -866,6 +1262,125 @@ export default function AdminProductsPage() {
                 </label>
               </div>
 
+              <details className={`rounded-xl border p-4 ${page.line} ${page.soft}`}>
+                <summary className={`cursor-pointer text-xs font-black ${page.text}`}>
+                  🌐 {dict.partner.multilangHeading}
+                </summary>
+                <p className={`mt-1.5 text-[11px] leading-5 ${page.muted}`}>
+                  {dict.partner.multilangHint}
+                </p>
+
+                <div className="mt-3 space-y-3">
+                  <label className={labelClass}>
+                    Default Ingredients (EN)
+                    <input
+                      value={form.ingredients}
+                      onChange={(e) => update("ingredients", e.target.value)}
+                      className={inputClass}
+                      placeholder="Wheat milk, pure ghee, jaggery, cardamom..."
+                    />
+                  </label>
+
+                  <label className={labelClass}>
+                    Product Info / Shelf Life Note (EN)
+                    <input
+                      value={form.productInfo}
+                      onChange={(e) => update("productInfo", e.target.value)}
+                      className={inputClass}
+                      placeholder="Best within 12–15 days..."
+                    />
+                  </label>
+
+                  <label className={labelClass}>
+                    Packaging Details (EN)
+                    <input
+                      value={form.packagingDetails}
+                      onChange={(e) => update("packagingDetails", e.target.value)}
+                      className={inputClass}
+                      placeholder="Food-grade airtight sealed container..."
+                    />
+                  </label>
+
+                  <label className={labelClass}>
+                    Shipping Info Note (EN)
+                    <input
+                      value={form.shippingInfo}
+                      onChange={(e) => update("shippingInfo", e.target.value)}
+                      className={inputClass}
+                      placeholder="Dispatched fresh from Madugula..."
+                    />
+                  </label>
+
+                  <div className={`border-t pt-3 ${page.line}`}>
+                    <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-amber-500">
+                      తెలుగు (Telugu)
+                    </p>
+                    <div className="space-y-2.5">
+                      <label className={labelClass}>
+                        Product Name (తెలుగు)
+                        <input
+                          value={form.teName}
+                          onChange={(e) => update("teName", e.target.value)}
+                          className={inputClass}
+                          placeholder="ఉదా. మాడుగుల బాదం హల్వా"
+                        />
+                      </label>
+                      <label className={labelClass}>
+                        Description (తెలుగు)
+                        <textarea
+                          rows={2}
+                          value={form.teDescription}
+                          onChange={(e) => update("teDescription", e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                      <label className={labelClass}>
+                        Ingredients (తెలుగు)
+                        <input
+                          value={form.teIngredients}
+                          onChange={(e) => update("teIngredients", e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className={`border-t pt-3 ${page.line}`}>
+                    <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-amber-500">
+                      हिन्दी (Hindi)
+                    </p>
+                    <div className="space-y-2.5">
+                      <label className={labelClass}>
+                        Product Name (हिन्दी)
+                        <input
+                          value={form.hiName}
+                          onChange={(e) => update("hiName", e.target.value)}
+                          className={inputClass}
+                          placeholder="उदा. माडुगुला बादाम हलवा"
+                        />
+                      </label>
+                      <label className={labelClass}>
+                        Description (हिन्दी)
+                        <textarea
+                          rows={2}
+                          value={form.hiDescription}
+                          onChange={(e) => update("hiDescription", e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                      <label className={labelClass}>
+                        Ingredients (हिन्दी)
+                        <input
+                          value={form.hiIngredients}
+                          onChange={(e) => update("hiIngredients", e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
               <div className="flex gap-2 pt-1">
                 <button
                   disabled={saving}
@@ -892,7 +1407,7 @@ export default function AdminProductsPage() {
           </Panel>
 
           <section className="min-w-0">
-            <Panel title={`${showTrash ? "Product Trash" : "Product Catalog"} · ${filteredProducts.length}`}>
+            <Panel title={`${showTrash ? "Product Trash" : "Product Catalog"} · ${filteredProducts.length}`} page={page}>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className={`text-xs ${page.muted}`}>
                   {showTrash
@@ -918,13 +1433,13 @@ export default function AdminProductsPage() {
                 </button>
               </div>
 
-              <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_200px]">
+              <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_200px_220px]">
                 <input
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/15 ${page.field}`}
-                  placeholder="⌕ Search product, type, weight, packaging..."
+                  placeholder="⌕ Search product, SKU, type, weight, packaging..."
                   aria-label="Search products"
                 />
 
@@ -938,6 +1453,21 @@ export default function AdminProductsPage() {
                   {halwaTypes.map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={sellerFilter}
+                  onChange={(e) => setSellerFilter(e.target.value)}
+                  className={`rounded-xl border px-3 py-3 text-xs outline-none ${page.field}`}
+                  aria-label="Filter by Seller"
+                >
+                  <option value="all">All Sellers &amp; Official</option>
+                  <option value="first_party">SWAMY FOODS (Official)</option>
+                  {sellers.map((s) => (
+                    <option key={s.user_id} value={s.user_id}>
+                      {s.business_name} ({s.seller_code})
                     </option>
                   ))}
                 </select>
@@ -1048,7 +1578,7 @@ export default function AdminProductsPage() {
                             <img
                               src={
                                 p.image_url ||
-                                "https://placehold.co/600x400/f5ead3/634323?text=Swamy+Foods"
+                                "/halwa-heritage-hero.webp"
                               }
                               alt={p.name}
                               loading="lazy"
@@ -1078,14 +1608,27 @@ export default function AdminProductsPage() {
                         </div>
 
                         <div className="p-4">
-                          <p className="text-[9px] font-black uppercase tracking-[0.16em] text-amber-500">
-                            {halwaLabel}
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[9px] font-black uppercase tracking-[0.16em] text-amber-500">
+                              {halwaLabel}
+                            </p>
+                            <span className="truncate rounded bg-emerald-500/15 px-2 py-0.5 text-[9px] font-bold text-emerald-500">
+                              {p.seller_business_name ||
+                                (p.owner_id
+                                  ? sellers.find((s) => s.user_id === p.owner_id)?.business_name ||
+                                    "Seller Product"
+                                  : "SWAMY FOODS")}
+                            </span>
+                          </div>
                           <h3 className={`mt-1 line-clamp-2 min-h-10 text-sm font-black leading-5 ${page.text}`}>
                             {p.name}
                           </h3>
                           <p className={`mt-1 text-[10px] ${page.muted}`}>
                             {weightLabel} · {packagingLabel}
+                            {p.sku ? ` · SKU: ${p.sku}` : ""}
+                            {p.sf_length_cm && p.sf_breadth_cm && p.sf_height_cm
+                              ? ` · ${p.sf_length_cm}×${p.sf_breadth_cm}×${p.sf_height_cm} cm`
+                              : ""}
                           </p>
 
                           <div className={`mt-4 flex items-end justify-between gap-3 border-t pt-3 ${page.line}`}>
@@ -1184,11 +1727,19 @@ export default function AdminProductsPage() {
                                 </button>
                                 <button
                                   type="button"
+                                  onClick={() => setHistoryProduct({ id: p.id, name: p.name })}
+                                  className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${page.button}`}
+                                >
+                                  <History className="h-3.5 w-3.5" />
+                                  History
+                                </button>
+                                <button
+                                  type="button"
                                   disabled={busyId === p.id}
                                   onClick={() => void moveToTrash(p)}
-                                  className="col-span-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs font-black text-rose-500 transition hover:bg-rose-500/20 disabled:opacity-50"
+                                  className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs font-black text-rose-500 transition hover:bg-rose-500/20 disabled:opacity-50"
                                 >
-                                  {busyId === p.id ? "Moving..." : "🗑 Delete / Move to Trash"}
+                                  {busyId === p.id ? "Moving..." : "🗑 Archive"}
                                 </button>
                               </>
                             )}
@@ -1218,6 +1769,28 @@ export default function AdminProductsPage() {
           </div>
         </footer>
       </div>
+
+      {bulkImportOpen && (
+        <AdminBulkProductImportModal
+          sellers={sellers}
+          defaultSellerId={sellerFilter !== "all" ? sellerFilter : undefined}
+          getToken={getToken}
+          onClose={() => setBulkImportOpen(false)}
+          onImported={async (msg) => {
+            setMessage(msg);
+            await load();
+          }}
+        />
+      )}
+
+      {historyProduct && (
+        <AdminProductHistoryModal
+          productId={historyProduct.id}
+          productName={historyProduct.name}
+          getToken={getToken}
+          onClose={() => setHistoryProduct(null)}
+        />
+      )}
     </main>
   );
 }

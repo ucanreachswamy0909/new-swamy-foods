@@ -1,0 +1,72 @@
+TAP version 13
+# [SF ADMIN AUTH] Token verification failed: {
+#   message: 'invalid JWT: unable to parse or verify signature',
+#   status: 401
+# }
+# [SF ADMIN AUTH] Token verification failed: {
+#   message: 'invalid JWT: unable to parse or verify signature',
+#   status: 401
+# }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0001', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0001', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0002', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0002', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0003', role: 'business_partner' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0003', role: 'business_partner' }
+# [SF ADMIN AUTH] Account is not active: 00000000...0004
+# [SF ADMIN AUTH] Admin denied: profile unavailable or inactive { user_id: '00000000...0004' }
+# (node:1923) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/app/api/admin/controls/route.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 1. Unauthenticated GET /api/admin/controls?public=1 returns HTTP 200 with ONLY the 23 public-safe boolean flags
+ok 1 - 1. Unauthenticated GET /api/admin/controls?public=1 returns HTTP 200 with ONLY the 23 public-safe boolean flags
+  ---
+  duration_ms: 11.67327
+  type: 'test'
+  ...
+# Subtest: 2. Unauthenticated GET internal Admin controls (no param, ?public=true bypass, forged token) returns HTTP 401
+ok 2 - 2. Unauthenticated GET internal Admin controls (no param, ?public=true bypass, forged token) returns HTTP 401
+  ---
+  duration_ms: 5.351033
+  type: 'test'
+  ...
+# Subtest: 3. Unauthenticated feature update attempts (no token, ?public=1 bypass, forged token) return HTTP 401 with zero writes
+ok 3 - 3. Unauthenticated feature update attempts (no token, ?public=1 bypass, forged token) return HTTP 401 with zero writes
+  ---
+  duration_ms: 3.343881
+  type: 'test'
+  ...
+# Subtest: 4. Customer role (retail & customer) feature update and internal GET attempts return HTTP 403 with zero writes
+ok 4 - 4. Customer role (retail & customer) feature update and internal GET attempts return HTTP 403 with zero writes
+  ---
+  duration_ms: 7.108956
+  type: 'test'
+  ...
+# Subtest: 5. Business Partner role (and inactive Admin) feature update and internal GET attempts return HTTP 403 with zero writes
+ok 5 - 5. Business Partner role (and inactive Admin) feature update and internal GET attempts return HTTP 403 with zero writes
+  ---
+  duration_ms: 5.732895
+  type: 'test'
+  ...
+# Subtest: 6. Authorized Active Admin GET & PATCH updates all 46 controls in isolated mock store with audit logging and preserves public/internal isolation
+ok 6 - 6. Authorized Active Admin GET & PATCH updates all 46 controls in isolated mock store with audit logging and preserves public/internal isolation
+  ---
+  duration_ms: 100.418508
+  type: 'test'
+  ...
+# Subtest: 7. Unknown feature flag and invalid payload update attempts return HTTP 400 with zero writes
+ok 7 - 7. Unknown feature flag and invalid payload update attempts return HTTP 400 with zero writes
+  ---
+  duration_ms: 3.778565
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 655.145187

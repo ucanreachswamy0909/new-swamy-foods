@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { isSupabaseConfigured, supabase } from "./supabase";
 
 /**
  * Reads categories from Supabase without assuming that every optional display
@@ -6,6 +6,10 @@ import { supabase } from "./supabase";
  * executed by this helper.
  */
 export async function getCategories() {
+  if (!isSupabaseConfigured) {
+    return [];
+  }
+
   try {
     const { data, error } = await supabase.from("categories").select("*");
 

@@ -1,6 +1,6 @@
 
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { isSupabaseAdminConfigured, supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdmin } from "@/lib/sf-admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +28,8 @@ async function checkAdmin(request: Request) {
       return {
         user: null,
         response: errorResponse(
-          "Admin permission is required.",
-          403
+          result?.error || "Admin permission is required.",
+          result?.status || 403
         ),
       };
     }
@@ -51,6 +51,10 @@ async function checkAdmin(request: Request) {
 
 // GET /api/admin/reviews?status=all
 export async function GET(request: Request) {
+  if (!isSupabaseAdminConfigured) {
+    return errorResponse("Database service is not configured.", 503);
+  }
+
   const auth = await checkAdmin(request);
 
   if (auth.response) {
@@ -68,7 +72,7 @@ export async function GET(request: Request) {
     let query = supabaseAdmin
       .from("sf_product_reviews")
       .select(
-        "id, product_id, user_id, display_name, rating, title, comment, is_visible, is_pinned, created_at, updated_at"
+        "id, product_id, user_id, display_name, rating, title, comment, photo_url, is_verified_purchase, helpful_count, is_visible, is_pinned, created_at, updated_at"
       )
       .order("is_pinned", { ascending: false })
       .order("created_at", { ascending: false })
@@ -81,6 +85,42 @@ export async function GET(request: Request) {
     }
 
     const { data, error } = await query;
+
+    if (error && String(error.code || "") === "42703") {
+      let baseQuery = supabaseAdmin
+        .from("sf_product_reviews")
+        .select(
+          "id, product_id, user_id, display_name, rating, title, comment, is_visible, is_pinned, created_at, updated_at"
+        )
+        .order("is_pinned", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(500);
+
+      if (status === "pending") {
+        baseQuery = baseQuery.eq("is_visible", false);
+      } else if (status === "visible") {
+        baseQuery = baseQuery.eq("is_visible", true);
+      }
+
+      const fallbackRes = await baseQuery;
+      if (fallbackRes.error) {
+        console.error("Admin reviews GET fallback error:", fallbackRes.error.message);
+        return errorResponse("Could not load reviews.", 500);
+      }
+
+      const reviews = (fallbackRes.data || []).map((row) => ({
+        ...row,
+        photo_url: null,
+        is_verified_purchase: false,
+        helpful_count: 0,
+      }));
+
+      return NextResponse.json({
+        success: true,
+        reviews,
+        total: reviews.length,
+      });
+    }
 
     if (error) {
       console.error("Admin reviews GET error:", error.message);
@@ -106,6 +146,10 @@ export async function GET(request: Request) {
 
 // PATCH /api/admin/reviews
 export async function PATCH(request: Request) {
+  if (!isSupabaseAdminConfigured) {
+    return errorResponse("Database service is not configured.", 503);
+  }
+
   const auth = await checkAdmin(request);
 
   if (auth.response) {

@@ -8,7 +8,7 @@ declare module "bwip-js" {
     includetext?: boolean;
     backgroundcolor?: string;
     textxalign?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
 
   const bwipjs: {

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["bom1"],
+  "functions": {
+    "app/api/orders/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/razorpay/order/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/razorpay/webhook/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/admin/shipments/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/partner/shipments/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/shipments/label/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/admin/refunds/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/admin/products/bulk-import/route.ts": {
+      "maxDuration": 30
+    }
+  }
+}

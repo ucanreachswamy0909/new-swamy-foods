@@ -1,0 +1,723 @@
+
+> swamy-foods@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# [SF ADMIN AUTH] Token verification failed: {
+#   message: 'invalid JWT: unable to parse or verify signature',
+#   status: 401
+# }
+# [SF ADMIN AUTH] Token verification failed: {
+#   message: 'invalid JWT: unable to parse or verify signature',
+#   status: 401
+# }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0001', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0001', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0002', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0002', role: 'retail' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0003', role: 'business_partner' }
+# [SF ADMIN AUTH] Admin denied: incorrect role { user_id: '00000000...0003', role: 'business_partner' }
+# [SF ADMIN AUTH] Account is not active: 00000000...0004
+# [SF ADMIN AUTH] Admin denied: profile unavailable or inactive { user_id: '00000000...0004' }
+# (node:1972) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/app/api/admin/controls/route.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 1. Unauthenticated GET /api/admin/controls?public=1 returns HTTP 200 with ONLY the 23 public-safe boolean flags
+ok 1 - 1. Unauthenticated GET /api/admin/controls?public=1 returns HTTP 200 with ONLY the 23 public-safe boolean flags
+  ---
+  duration_ms: 9.641183
+  type: 'test'
+  ...
+# Subtest: 2. Unauthenticated GET internal Admin controls (no param, ?public=true bypass, forged token) returns HTTP 401
+ok 2 - 2. Unauthenticated GET internal Admin controls (no param, ?public=true bypass, forged token) returns HTTP 401
+  ---
+  duration_ms: 4.55201
+  type: 'test'
+  ...
+# Subtest: 3. Unauthenticated feature update attempts (no token, ?public=1 bypass, forged token) return HTTP 401 with zero writes
+ok 3 - 3. Unauthenticated feature update attempts (no token, ?public=1 bypass, forged token) return HTTP 401 with zero writes
+  ---
+  duration_ms: 3.690036
+  type: 'test'
+  ...
+# Subtest: 4. Customer role (retail & customer) feature update and internal GET attempts return HTTP 403 with zero writes
+ok 4 - 4. Customer role (retail & customer) feature update and internal GET attempts return HTTP 403 with zero writes
+  ---
+  duration_ms: 13.175162
+  type: 'test'
+  ...
+# Subtest: 5. Business Partner role (and inactive Admin) feature update and internal GET attempts return HTTP 403 with zero writes
+ok 5 - 5. Business Partner role (and inactive Admin) feature update and internal GET attempts return HTTP 403 with zero writes
+  ---
+  duration_ms: 5.59688
+  type: 'test'
+  ...
+# Subtest: 6. Authorized Active Admin GET & PATCH updates all 46 controls in isolated mock store with audit logging and preserves public/internal isolation
+ok 6 - 6. Authorized Active Admin GET & PATCH updates all 46 controls in isolated mock store with audit logging and preserves public/internal isolation
+  ---
+  duration_ms: 124.938141
+  type: 'test'
+  ...
+# Subtest: 7. Unknown feature flag and invalid payload update attempts return HTTP 400 with zero writes
+ok 7 - 7. Unknown feature flag and invalid payload update attempts return HTTP 400 with zero writes
+  ---
+  duration_ms: 4.321536
+  type: 'test'
+  ...
+# (node:1973) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/auth-helpers.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: parseDbRole / normalizeDbRole strictly recognize only valid DB roles and NEVER silently coerce unknown values to retail
+ok 8 - parseDbRole / normalizeDbRole strictly recognize only valid DB roles and NEVER silently coerce unknown values to retail
+  ---
+  duration_ms: 1.522337
+  type: 'test'
+  ...
+# Subtest: sanitizeRedirectPath prevents open redirects, auth loops, cross-role escalation, and homepage trapping for Admins/Partners
+ok 9 - sanitizeRedirectPath prevents open redirects, auth loops, cross-role escalation, and homepage trapping for Admins/Partners
+  ---
+  duration_ms: 0.834025
+  type: 'test'
+  ...
+# Subtest: resolveDisplayName prioritizes verified DB profile names and business_name for partners
+ok 10 - resolveDisplayName prioritizes verified DB profile names and business_name for partners
+  ---
+  duration_ms: 0.254675
+  type: 'test'
+  ...
+# Subtest: evaluateRouteAccess and getHeaderMenuMode enforce strict role separation and inactive/unknown blocking
+ok 11 - evaluateRouteAccess and getHeaderMenuMode enforce strict role separation and inactive/unknown blocking
+  ---
+  duration_ms: 1.772287
+  type: 'test'
+  ...
+# Subtest: isSessionExpiringSoon detects near-expiry timestamps accurately
+ok 12 - isSessionExpiringSoon detects near-expiry timestamps accurately
+  ---
+  duration_ms: 0.279901
+  type: 'test'
+  ...
+# Subtest: Authentication, Admin Guard, and Orders Isolation architecture enforce strict server-side RBAC
+ok 13 - Authentication, Admin Guard, and Orders Isolation architecture enforce strict server-side RBAC
+  ---
+  duration_ms: 6.283811
+  type: 'test'
+  ...
+# (node:1974) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/coupons.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: MADUGULA HALWA naming normalization accepts space & space-free input and always renders exact display name
+ok 14 - MADUGULA HALWA naming normalization accepts space & space-free input and always renders exact display name
+  ---
+  duration_ms: 3.852868
+  type: 'test'
+  ...
+# Subtest: MADUGULA HALWA is strictly hidden from guests and existing customers, visible ONLY to eligible new customers
+ok 15 - MADUGULA HALWA is strictly hidden from guests and existing customers, visible ONLY to eligible new customers
+  ---
+  duration_ms: 1.496888
+  type: 'test'
+  ...
+# Subtest: MADUGULA HALWA calculates 5 kg weight across multiple packs, excludes non-halwa items, and applies exact 10% discount
+ok 16 - MADUGULA HALWA calculates 5 kg weight across multiple packs, excludes non-halwa items, and applies exact 10% discount
+  ---
+  duration_ms: 79.939195
+  type: 'test'
+  ...
+# Subtest: Coupon engine enforces expired, archived, global usage limit, and per-customer usage limits
+ok 17 - Coupon engine enforces expired, archived, global usage limit, and per-customer usage limits
+  ---
+  duration_ms: 0.308283
+  type: 'test'
+  ...
+# Subtest: Offers engine selects highest-priority active offer and enforces anti-stacking policy
+ok 18 - Offers engine selects highest-priority active offer and enforces anti-stacking policy
+  ---
+  duration_ms: 1.315171
+  type: 'test'
+  ...
+# (node:1997) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/india-heritage-categories.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: All 15 India Food Heritage categories have unique, existing, category-specific photographs
+ok 19 - All 15 India Food Heritage categories have unique, existing, category-specific photographs
+  ---
+  duration_ms: 4.23088
+  type: 'test'
+  ...
+# Subtest: mergeHeritageCategories upgrades legacy Halwa placeholders while preserving custom Admin images
+ok 20 - mergeHeritageCategories upgrades legacy Halwa placeholders while preserving custom Admin images
+  ---
+  duration_ms: 1.303849
+  type: 'test'
+  ...
+# Subtest: IndiaFoodHeritageSection never falls back to Halwa or temple images
+ok 21 - IndiaFoodHeritageSection never falls back to Halwa or temple images
+  ---
+  duration_ms: 0.595832
+  type: 'test'
+  ...
+# Subtest: IndiaFoodCategories uses all 15 dedicated photographs with zero emoji icons
+ok 22 - IndiaFoodCategories uses all 15 dedicated photographs with zero emoji icons
+  ---
+  duration_ms: 0.810556
+  type: 'test'
+  ...
+# (node:2003) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/i18n/config.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Supported locales expose English, Telugu, and Hindi in native scripts
+ok 23 - Supported locales expose English, Telugu, and Hindi in native scripts
+  ---
+  duration_ms: 2.583576
+  type: 'test'
+  ...
+# Subtest: English, Telugu, and Hindi dictionaries have full key parity and non-empty translations
+ok 24 - English, Telugu, and Hindi dictionaries have full key parity and non-empty translations
+  ---
+  duration_ms: 4.703946
+  type: 'test'
+  ...
+# Subtest: Interpolation and localized formatters format INR, dates, weights, and order statuses accurately
+ok 25 - Interpolation and localized formatters format INR, dates, weights, and order statuses accurately
+  ---
+  duration_ms: 22.900316
+  type: 'test'
+  ...
+# Subtest: Product and category localization resolves explicit sf_translations and safely falls back without blanks
+ok 26 - Product and category localization resolves explicit sf_translations and safely falls back without blanks
+  ---
+  duration_ms: 1.404914
+  type: 'test'
+  ...
+# Subtest: Layout, Header, Footer, Checkout, and API preserve state and wire global i18n cleanly
+ok 27 - Layout, Header, Footer, Checkout, and API preserve state and wire global i18n cleanly
+  ---
+  duration_ms: 1.689794
+  type: 'test'
+  ...
+# (node:2016) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/razorpay.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Razorpay config enforces Live keys in Vercel Production and isolates Test keys for Dev/Staging
+ok 28 - Razorpay config enforces Live keys in Vercel Production and isolates Test keys for Dev/Staging
+  ---
+  duration_ms: 1.546062
+  type: 'test'
+  ...
+# Subtest: Razorpay payment signature and webhook HMAC verification accept valid signatures and reject tampering
+ok 29 - Razorpay payment signature and webhook HMAC verification accept valid signatures and reject tampering
+  ---
+  duration_ms: 2.207747
+  type: 'test'
+  ...
+# Subtest: Razorpay payment integrity handles captured, authorized (pending capture), failed, and mismatched amounts
+ok 30 - Razorpay payment integrity handles captured, authorized (pending capture), failed, and mismatched amounts
+  ---
+  duration_ms: 0.391048
+  type: 'test'
+  ...
+# Subtest: Weight calculations support 250g × 2 + packaging + additional packaging + gift box and 500g billable weight
+ok 31 - Weight calculations support 250g × 2 + packaging + additional packaging + gift box and 500g billable weight
+  ---
+  duration_ms: 5.524961
+  type: 'test'
+  ...
+# Subtest: Verified courier API locked rate in Razorpay notes prevents false HTTP 409 on post-payment courier drift
+ok 32 - Verified courier API locked rate in Razorpay notes prevents false HTTP 409 on post-payment courier drift
+  ---
+  duration_ms: 29.564795
+  type: 'test'
+  ...
+# Subtest: End-to-end architecture wires server-resolved Razorpay keyId, webhook reconciliation, pending capture, and verified orders banner
+ok 33 - End-to-end architecture wires server-resolved Razorpay keyId, webhook reconciliation, pending capture, and verified orders banner
+  ---
+  duration_ms: 1.708163
+  type: 'test'
+  ...
+# (node:2023) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/auth-helpers.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Unified 3-role model: CUSTOMER (retail/customer), BUSINESS PARTNER, ADMIN with zero separate Retailer role
+ok 34 - Unified 3-role model: CUSTOMER (retail/customer), BUSINESS PARTNER, ADMIN with zero separate Retailer role
+  ---
+  duration_ms: 1.969386
+  type: 'test'
+  ...
+# Subtest: Bulk quantity buying & bulk price slabs resolve deterministically server-side and enforce min/max/switches
+ok 35 - Bulk quantity buying & bulk price slabs resolve deterministically server-side and enforce min/max/switches
+  ---
+  duration_ms: 3.840516
+  type: 'test'
+  ...
+# Subtest: Multi-seller cart partitioning splits Partner A, Partner B, and SWAMY FOODS Direct with exact shipping and separate commissions
+ok 36 - Multi-seller cart partitioning splits Partner A, Partner B, and SWAMY FOODS Direct with exact shipping and separate commissions
+  ---
+  duration_ms: 1.046468
+  type: 'test'
+  ...
+# Subtest: Partner A vs Partner B strict isolation, fulfilment state machine, and unpaid/cancelled earnings exclusion
+ok 37 - Partner A vs Partner B strict isolation, fulfilment state machine, and unpaid/cancelled earnings exclusion
+  ---
+  duration_ms: 1.692806
+  type: 'test'
+  ...
+# Subtest: Admin ON/OFF feature controls define all required marketplace & storefront switches
+ok 38 - Admin ON/OFF feature controls define all required marketplace & storefront switches
+  ---
+  duration_ms: 1.17048
+  type: 'test'
+  ...
+# Subtest: MADUGULA HALWA 10% / 5kg new-registrant coupon remains preserved and strictly validated server-side
+ok 39 - MADUGULA HALWA 10% / 5kg new-registrant coupon remains preserved and strictly validated server-side
+  ---
+  duration_ms: 16.670807
+  type: 'test'
+  ...
+# Subtest: Migration 20261126_direct_customer_partner_marketplace.sql is additive, idempotent, and enforces strict RLS
+ok 40 - Migration 20261126_direct_customer_partner_marketplace.sql is additive, idempotent, and enforces strict RLS
+  ---
+  duration_ms: 2.151986
+  type: 'test'
+  ...
+# (node:2024) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/order-validation.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Insufficient stock on second item rolls back completely and never changes first item stock or coupon usage
+ok 41 - Insufficient stock on second item rolls back completely and never changes first item stock or coupon usage
+  ---
+  duration_ms: 1.748159
+  type: 'test'
+  ...
+# Subtest: Invalid or expired coupon leaves all product stock and coupon usage unchanged
+ok 42 - Invalid or expired coupon leaves all product stock and coupon usage unchanged
+  ---
+  duration_ms: 0.308264
+  type: 'test'
+  ...
+# Subtest: Duplicate product IDs aggregate before stock check and invalid quantities are strictly rejected
+ok 43 - Duplicate product IDs aggregate before stock check and invalid quantities are strictly rejected
+  ---
+  duration_ms: 2.389432
+  type: 'test'
+  ...
+# Subtest: Duplicate payment returns idempotent success without decrementing stock or coupon again
+ok 44 - Duplicate payment returns idempotent success without decrementing stock or coupon again
+  ---
+  duration_ms: 0.464277
+  type: 'test'
+  ...
+# Subtest: Failed order insertion rolls back all stock and coupon increments atomically
+ok 45 - Failed order insertion rolls back all stock and coupon increments atomically
+  ---
+  duration_ms: 0.411004
+  type: 'test'
+  ...
+# Subtest: Server payment & shipping validators reject tampered shipping, packaging double-counts, and non-INR payments
+ok 46 - Server payment & shipping validators reject tampered shipping, packaging double-counts, and non-INR payments
+  ---
+  duration_ms: 3.218259
+  type: 'test'
+  ...
+# Subtest: SQL migration and API routes enforce atomic transactions, INR currency, and strict role isolation
+ok 47 - SQL migration and API routes enforce atomic transactions, INR currency, and strict role isolation
+  ---
+  duration_ms: 2.092983
+  type: 'test'
+  ...
+# (node:2049) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/shipping.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Quote signing secret fails closed in production and never contains a hardcoded fallback key
+ok 48 - Quote signing secret fails closed in production and never contains a hardcoded fallback key
+  ---
+  duration_ms: 2.444983
+  type: 'test'
+  ...
+# Subtest: Volumetric weight uses CEIL rounding, validates dimensions/divisors strictly, and rejects partial/invalid inputs
+ok 49 - Volumetric weight uses CEIL rounding, validates dimensions/divisors strictly, and rejects partial/invalid inputs
+  ---
+  duration_ms: 1.081773
+  type: 'test'
+  ...
+# Subtest: Shiprocket Live rejects underpriced courier charge_weight and fails closed on bad divisor or partial dimensions
+ok 50 - Shiprocket Live rejects underpriced courier charge_weight and fails closed on bad divisor or partial dimensions
+  ---
+  duration_ms: 71.05373
+  type: 'test'
+  ...
+# Subtest: validateOrderFinancials enforces verified_courier_api, positive shipping, courier name, and payment intent parity
+ok 51 - validateOrderFinancials enforces verified_courier_api, positive shipping, courier name, and payment intent parity
+  ---
+  duration_ms: 0.421194
+  type: 'test'
+  ...
+# Subtest: Database migrations enforce additive safety, duplicate-index guard, coupon recalculation, CEIL volumetric weight, and service_role isolation
+ok 52 - Database migrations enforce additive safety, duplicate-index guard, coupon recalculation, CEIL volumetric weight, and service_role isolation
+  ---
+  duration_ms: 2.159996
+  type: 'test'
+  ...
+# Subtest: Production API & UI routes enforce security, legacy compatibility, and flexible product weights/dimensions
+ok 53 - Production API & UI routes enforce security, legacy compatibility, and flexible product weights/dimensions
+  ---
+  duration_ms: 3.496019
+  type: 'test'
+  ...
+# Subtest: existing commerce routes remain in the source project
+ok 54 - existing commerce routes remain in the source project
+  ---
+  duration_ms: 1.883896
+  type: 'test'
+  ...
+# Subtest: homepage references user-provided heritage asset and real data helpers
+ok 55 - homepage references user-provided heritage asset and real data helpers
+  ---
+  duration_ms: 2.998057
+  type: 'test'
+  ...
+# Subtest: category management API enforces admin authentication
+ok 56 - category management API enforces admin authentication
+  ---
+  duration_ms: 0.521846
+  type: 'test'
+  ...
+# Subtest: seller category checks are server-side and location check-in requires consent
+ok 57 - seller category checks are server-side and location check-in requires consent
+  ---
+  duration_ms: 0.679214
+  type: 'test'
+  ...
+# Subtest: secret-bearing environment file is not included in repository root
+ok 58 - secret-bearing environment file is not included in repository root
+  ---
+  duration_ms: 0.432512
+  type: 'test'
+  ...
+# Subtest: Phase 1 security and regression fixes remain enforced
+ok 59 - Phase 1 security and regression fixes remain enforced
+  ---
+  duration_ms: 1.493133
+  type: 'test'
+  ...
+# (node:2066) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/razorpay-webhook.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Webhook order reconciliation failed: connection failure
+# Webhook payment intent fetch error: relation "public.sf_payment_intents" does not exist
+# Webhook deduplication insert failed: column "wrong_col" does not exist
+# Webhook order lookup error: database restarting
+# RAZORPAY WEBHOOK ERROR: ETIMEDOUT contacting Razorpay API
+# sf_razorpay_webhook_events table is not installed yet; falling back to order-level idempotency.
+# Subtest: Webhook rejects missing secret (without leaking env var name), invalid/tampered raw-body signatures, and malformed JSON
+ok 60 - Webhook rejects missing secret (without leaking env var name), invalid/tampered raw-body signatures, and malformed JSON
+  ---
+  duration_ms: 4.821928
+  type: 'test'
+  ...
+# Subtest: payment.captured verifies Razorpay + intent, records order once via 23-param RPC, decrements stock once, and audits event_key
+ok 61 - payment.captured verifies Razorpay + intent, records order once via 23-param RPC, decrements stock once, and audits event_key
+  ---
+  duration_ms: 1.888565
+  type: 'test'
+  ...
+# Subtest: order.paid reconciles both with payment.entity and via orders.fetchPayments fallback when payment.entity is omitted
+ok 62 - order.paid reconciles both with payment.entity and via orders.fetchPayments fallback when payment.entity is omitted
+  ---
+  duration_ms: 0.534297
+  type: 'test'
+  ...
+# Subtest: payment.failed updates intent to failed without creating any order or overwriting a completed intent
+ok 63 - payment.failed updates intent to failed without creating any order or overwriting a completed intent
+  ---
+  duration_ms: 0.411472
+  type: 'test'
+  ...
+# Subtest: Duplicate webhook events and follow-up order.paid deliveries NEVER create duplicate orders or double-decrement stock
+ok 64 - Duplicate webhook events and follow-up order.paid deliveries NEVER create duplicate orders or double-decrement stock
+  ---
+  duration_ms: 0.591819
+  type: 'test'
+  ...
+# Subtest: Retry after transient DB, Razorpay API, or RPC failure reclaims the SAME event_key and succeeds without losing the order
+ok 65 - Retry after transient DB, Razorpay API, or RPC failure reclaims the SAME event_key and succeeds without losing the order
+  ---
+  duration_ms: 1.149108
+  type: 'test'
+  ...
+# Subtest: Amount mismatch, Razorpay order mismatch, and authorized pending payments are rejected safely
+ok 66 - Amount mismatch, Razorpay order mismatch, and authorized pending payments are rejected safely
+  ---
+  duration_ms: 0.92966
+  type: 'test'
+  ...
+# Subtest: Intent mismatches (user_id, payment_mode, destination_pincode, broken arithmetic) and unmatched intents are safely blocked
+ok 67 - Intent mismatches (user_id, payment_mode, destination_pincode, broken arithmetic) and unmatched intents are safely blocked
+  ---
+  duration_ms: 1.233368
+  type: 'test'
+  ...
+# Subtest: Database failures (missing sf_payment_intents table, orders lookup error, event column error, Razorpay API outage) return retryable 5xx safely
+ok 68 - Database failures (missing sf_payment_intents table, orders lookup error, event column error, Razorpay API outage) return retryable 5xx safely
+  ---
+  duration_ms: 1.781812
+  type: 'test'
+  ...
+# Subtest: Static schema alignment & security audit: route and processor strictly match 20261120 schema with zero secret leakage
+ok 69 - Static schema alignment & security audit: route and processor strictly match 20261120 schema with zero secret leakage
+  ---
+  duration_ms: 1.127453
+  type: 'test'
+  ...
+# (node:2076) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/refunds.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Scenario A: Captured payment whose order creation fails triggers idempotent Razorpay auto-refund with duplicate protection
+ok 70 - Scenario A: Captured payment whose order creation fails triggers idempotent Razorpay auto-refund with duplicate protection
+  ---
+  duration_ms: 3.058172
+  type: 'test'
+  ...
+# Subtest: Scenario C: Failed refund stays retryable with error logged and succeeds cleanly on Admin retry
+ok 71 - Scenario C: Failed refund stays retryable with error logged and succeeds cleanly on Admin retry
+  ---
+  duration_ms: 0.976531
+  type: 'test'
+  ...
+# Subtest: Partial refunds strictly enforce captured-amount cap and never allow over-refunding
+ok 72 - Partial refunds strictly enforce captured-amount cap and never allow over-refunding
+  ---
+  duration_ms: 1.057896
+  type: 'test'
+  ...
+# Subtest: 17-status Order Lifecycle enforces pre-dispatch cancellation, blocks post-dispatch cancel, and requires dispatch proof for shipped
+ok 73 - 17-status Order Lifecycle enforces pre-dispatch cancellation, blocks post-dispatch cancel, and requires dispatch proof for shipped
+  ---
+  duration_ms: 0.500454
+  type: 'test'
+  ...
+# Subtest: Razorpay webhook processor verifies HMAC and reconciles refund.processed and refund.failed events
+ok 74 - Razorpay webhook processor verifies HMAC and reconciles refund.processed and refund.failed events
+  ---
+  duration_ms: 2.411378
+  type: 'test'
+  ...
+# (node:2094) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/rate-limit.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Migration 20261122 revokes TRUNCATE from anon/authenticated and grants service_role CRUD on sf_category_seller_access
+ok 75 - Migration 20261122 revokes TRUNCATE from anon/authenticated and grants service_role CRUD on sf_category_seller_access
+  ---
+  duration_ms: 1.575561
+  type: 'test'
+  ...
+# Subtest: Migration 20261123 is additive, idempotent, seeds MADUGULA HALWA with exact spelling, and isolates all new tables to service_role
+ok 76 - Migration 20261123 is additive, idempotent, seeds MADUGULA HALWA with exact spelling, and isolates all new tables to service_role
+  ---
+  duration_ms: 1.384677
+  type: 'test'
+  ...
+# Subtest: Zero forbidden 'MADUGLA' typos exist anywhere in app/, components/, lib/, or database/
+ok 77 - Zero forbidden 'MADUGLA' typos exist anywhere in app/, components/, lib/, or database/
+  ---
+  duration_ms: 67.571876
+  type: 'test'
+  ...
+# Subtest: Client components never reference server-only secrets (SERVICE_ROLE, KEY_SECRET, SHIPROCKET_PASSWORD, RESEND_API_KEY)
+ok 78 - Client components never reference server-only secrets (SERVICE_ROLE, KEY_SECRET, SHIPROCKET_PASSWORD, RESEND_API_KEY)
+  ---
+  duration_ms: 12.310689
+  type: 'test'
+  ...
+# Subtest: Rate limiter enforces sliding window caps and recovers after window elapses
+ok 79 - Rate limiter enforces sliding window caps and recovers after window elapses
+  ---
+  duration_ms: 0.595544
+  type: 'test'
+  ...
+# (node:2102) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/shipping.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Indian PIN code validation accepts 6-digit non-zero-start PINs and rejects invalid formats
+ok 80 - Indian PIN code validation accepts 6-digit non-zero-start PINs and rejects invalid formats
+  ---
+  duration_ms: 1.037423
+  type: 'test'
+  ...
+# Subtest: Weight parsing and weight resolution read DB sf_weight_grams accurately across 250g, 500g, 750g, 1kg
+ok 81 - Weight parsing and weight resolution read DB sf_weight_grams accurately across 250g, 500g, 750g, 1kg
+  ---
+  duration_ms: 66.56672
+  type: 'test'
+  ...
+# Subtest: Location & weight shipping rates vary accurately by zone and weight slab (250g, 500g, 1kg, multi-item)
+ok 82 - Location & weight shipping rates vary accurately by zone and weight slab (250g, 500g, 1kg, multi-item)
+  ---
+  duration_ms: 3.561378
+  type: 'test'
+  ...
+# Subtest: Quantity changes and packaging changes dynamically recalculate total weight and shipping fee
+ok 83 - Quantity changes and packaging changes dynamically recalculate total weight and shipping fee
+  ---
+  duration_ms: 0.590315
+  type: 'test'
+  ...
+# Subtest: Free shipping is disabled by default and only applies when explicitly enabled by admin
+ok 84 - Free shipping is disabled by default and only applies when explicitly enabled by admin
+  ---
+  duration_ms: 0.399091
+  type: 'test'
+  ...
+# Subtest: Heavy orders above 5kg compute open-slab per-kg surcharges accurately
+ok 85 - Heavy orders above 5kg compute open-slab per-kg surcharges accurately
+  ---
+  duration_ms: 0.228186
+  type: 'test'
+  ...
+# Subtest: Serviceability modes enforce blocked PINs, whitelist-only, and zone restrictions
+ok 86 - Serviceability modes enforce blocked PINs, whitelist-only, and zone restrictions
+  ---
+  duration_ms: 0.748245
+  type: 'test'
+  ...
+# Subtest: Payment & order endpoints enforce server-side weight and PIN shipping verification
+ok 87 - Payment & order endpoints enforce server-side weight and PIN shipping verification
+  ---
+  duration_ms: 2.575824
+  type: 'test'
+  ...
+# (node:2113) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/shiprocket.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Shiprocket live fulfillment creates adhoc order, assigns AWB, schedules pickup, and tracks live AWB scans
+ok 88 - Shiprocket live fulfillment creates adhoc order, assigns AWB, schedules pickup, and tracks live AWB scans
+  ---
+  duration_ms: 66.432915
+  type: 'test'
+  ...
+# Subtest: Shiprocket tracking status mapper handles transit, OFD, delivered, and RTO honestly
+ok 89 - Shiprocket tracking status mapper handles transit, OFD, delivered, and RTO honestly
+  ---
+  duration_ms: 0.23289
+  type: 'test'
+  ...
+# Subtest: Shiprocket fulfillment APIs fail loudly on missing credentials, API errors, or timeouts (never fake AWB)
+ok 90 - Shiprocket fulfillment APIs fail loudly on missing credentials, API errors, or timeouts (never fake AWB)
+  ---
+  duration_ms: 0.500612
+  type: 'test'
+  ...
+# (node:2121) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///app/applet/lib/shipping.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /app/applet/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# VERIFIED COURIER API ERROR: Request timed out
+# SHIPROCKET AUTH FAILED: HTTP 401. Verify server Shiprocket credentials.
+# VERIFIED COURIER API ERROR: Request timed out
+# Subtest: Scenario A: 1 kg order to Andhra Pradesh PIN uses Shiprocket Live as primary source
+ok 91 - Scenario A: 1 kg order to Andhra Pradesh PIN uses Shiprocket Live as primary source
+  ---
+  duration_ms: 56.459452
+  type: 'test'
+  ...
+# Subtest: Scenario B: 1 kg order to New Delhi PIN (110001) quotes accurate Shiprocket Live rate
+ok 92 - Scenario B: 1 kg order to New Delhi PIN (110001) quotes accurate Shiprocket Live rate
+  ---
+  duration_ms: 1.946247
+  type: 'test'
+  ...
+# Subtest: Scenario C: 1 kg order to distant Indian PIN (795001 Imphal) quotes live Shiprocket rate
+ok 93 - Scenario C: 1 kg order to distant Indian PIN (795001 Imphal) quotes live Shiprocket rate
+  ---
+  duration_ms: 1.52124
+  type: 'test'
+  ...
+# Subtest: Scenario D: 3.1 kg order to Andhra Pradesh PIN sends 3.2 kg packed weight to Shiprocket
+ok 94 - Scenario D: 3.1 kg order to Andhra Pradesh PIN sends 3.2 kg packed weight to Shiprocket
+  ---
+  duration_ms: 1.422689
+  type: 'test'
+  ...
+# Subtest: Scenario E: 3.1 kg order to New Delhi PIN (110001) sends 3.2 kg packed weight & charges full live rate
+ok 95 - Scenario E: 3.1 kg order to New Delhi PIN (110001) sends 3.2 kg packed weight & charges full live rate
+  ---
+  duration_ms: 3.782627
+  type: 'test'
+  ...
+# Subtest: Scenario F: Gift packaging adds extra gift weight to Shiprocket query and gift fee once to total
+ok 96 - Scenario F: Gift packaging adds extra gift weight to Shiprocket query and gift fee once to total
+  ---
+  duration_ms: 2.301271
+  type: 'test'
+  ...
+# Subtest: Scenario G: Prepaid vs COD quotes send correct cod flag, filter COD couriers, and apply COD fees without double-counting
+ok 97 - Scenario G: Prepaid vs COD quotes send correct cod flag, filter COD couriers, and apply COD fees without double-counting
+  ---
+  duration_ms: 3.666519
+  type: 'test'
+  ...
+# Subtest: Scenario H: Order value above old ₹1,499 threshold NEVER converts Shiprocket live rate to ₹0 by default
+ok 98 - Scenario H: Order value above old ₹1,499 threshold NEVER converts Shiprocket live rate to ₹0 by default
+  ---
+  duration_ms: 4.188527
+  type: 'test'
+  ...
+# Subtest: Scenario I: Coupon discount reduces product subtotal only and NEVER makes shipping free
+ok 99 - Scenario I: Coupon discount reduces product subtotal only and NEVER makes shipping free
+  ---
+  duration_ms: 1.386412
+  type: 'test'
+  ...
+# Subtest: Scenario J: Shiprocket timeout, auth failure, and ₹0/invalid rates block checkout by default without silent fallback or secret leakage
+ok 100 - Scenario J: Shiprocket timeout, auth failure, and ₹0/invalid rates block checkout by default without silent fallback or secret leakage
+  ---
+  duration_ms: 4.399407
+  type: 'test'
+  ...
+# Subtest: Scenario K: Unserviceable PIN always blocks checkout; valid Shiprocket PIN is NOT blocked by restrictive admin rate-table rules
+ok 101 - Scenario K: Unserviceable PIN always blocks checkout; valid Shiprocket PIN is NOT blocked by restrictive admin rate-table rules
+  ---
+  duration_ms: 2.04606
+  type: 'test'
+  ...
+# Subtest: Scenario L: Quantity or PIN manipulation after quote invalidates quoteToken and blocks undercharged payment verification
+ok 102 - Scenario L: Quantity or PIN manipulation after quote invalidates quoteToken and blocks undercharged payment verification
+  ---
+  duration_ms: 2.707358
+  type: 'test'
+  ...
+# Subtest: Scenario M: Parcel dimensions calculate volumetric weight > actual weight, send L/B/H to Shiprocket, and warn/block when missing
+ok 103 - Scenario M: Parcel dimensions calculate volumetric weight > actual weight, send L/B/H to Shiprocket, and warn/block when missing
+  ---
+  duration_ms: 3.500745
+  type: 'test'
+  ...
+# Subtest: Security & Wiring Audit: No browser secret leakage, quoteToken enforced, and Razorpay notes within 15 keys
+ok 104 - Security & Wiring Audit: No browser secret leakage, quoteToken enforced, and Razorpay notes within 15 keys
+  ---
+  duration_ms: 3.27814
+  type: 'test'
+  ...
+1..104
+# tests 104
+# suites 0
+# pass 104
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3232.712651

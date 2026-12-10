@@ -105,10 +105,12 @@ function money(value: number): string {
 
 export default function DownloadInvoicePdfButton({ order }: Props) {
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function downloadInvoice() {
     if (loading) return;
     setLoading(true);
+    setErrorMessage(null);
 
     try {
       const [{ default: jsPDF }, barcodeModule] = await Promise.all([
@@ -368,11 +370,23 @@ export default function DownloadInvoicePdfButton({ order }: Props) {
       }
 
       // Totals and coupon details
-      ensureSpace(52);
+      ensureSpace(68);
       y += 4;
 
       const labelX = pageWidth - margin - 65;
       const valueX = pageWidth - margin - 2;
+      const hasShippingAmount =
+        data.shipping_amount !== undefined &&
+        data.shipping_amount !== null &&
+        data.shipping_amount !== "";
+      const shippingCharge = hasShippingAmount
+        ? getNumber(data.shipping_amount)
+        : null;
+      const shippingDetails = asRecord(data.shipping_details);
+      const packagingCharge = getNumber(shippingDetails.packaging_charge);
+      const totalWeightGrams = getNumber(data.total_weight_grams);
+      const shippingZone =
+        getText(data.shipping_zone) || getText(shippingDetails.zone_name);
 
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(10);
@@ -386,10 +400,45 @@ export default function DownloadInvoicePdfButton({ order }: Props) {
       pdf.setTextColor(35, 35, 35);
       y += 7;
 
+      if (packagingCharge > 0) {
+        pdf.text("Gift Packaging:", labelX, y, { align: "right" });
+        pdf.text(money(packagingCharge), valueX, y, { align: "right" });
+        y += 7;
+      }
+
+      if (shippingCharge !== null) {
+        pdf.text("Delivery Charge:", labelX, y, { align: "right" });
+        pdf.setTextColor(
+          shippingCharge === 0 ? 0 : 35,
+          shippingCharge === 0 ? 130 : 35,
+          shippingCharge === 0 ? 70 : 35
+        );
+        pdf.text(
+          shippingCharge === 0 ? "FREE" : money(shippingCharge),
+          valueX,
+          y,
+          { align: "right" }
+        );
+        pdf.setTextColor(35, 35, 35);
+        y += 7;
+      }
+
       if (coupon) {
         pdf.setFont("helvetica", "bold");
         pdf.text(`Coupon: ${coupon}`, margin, y);
         y += 7;
+      }
+
+      if (totalWeightGrams > 0 || shippingZone) {
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(9);
+        const weightLabel = totalWeightGrams > 0 ? `Weight: ${totalWeightGrams} g` : "";
+        const zoneLabel = shippingZone ? `Zone: ${shippingZone}` : "";
+        const infoLine = [weightLabel, zoneLabel].filter(Boolean).join(" | ");
+        if (infoLine) {
+          pdf.text(infoLine, margin, y);
+          y += 6;
+        }
       }
 
       pdf.setDrawColor(15, 125, 75);
@@ -448,22 +497,30 @@ export default function DownloadInvoicePdfButton({ order }: Props) {
       pdf.save(`Swamy-Foods-Invoice-${safeOrderId}.pdf`);
     } catch (error) {
       console.error("INVOICE PDF ERROR:", error);
-      window.alert(
-        "PDF download failed. VS Code Terminal lo error message check cheyyandi."
-      );
+      setErrorMessage("Could not generate the invoice PDF. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <button
-      type="button"
-      onClick={() => void downloadInvoice()}
-      disabled={loading}
-      className="inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      {loading ? "Preparing PDF..." : "⬇ Download Invoice PDF"}
-    </button>
+    <div className="inline-flex flex-col items-start gap-1.5">
+      <button
+        type="button"
+        onClick={() => void downloadInvoice()}
+        disabled={loading}
+        className="inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+      >
+        {loading ? "Preparing PDF..." : "⬇ Download Invoice PDF"}
+      </button>
+      {errorMessage ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-800 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-200"
+        >
+          {errorMessage}
+        </p>
+      ) : null}
+    </div>
   );
 }

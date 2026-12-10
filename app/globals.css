@@ -1,19 +1,43 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #fffaf0;
-  --foreground: #2c160d;
+  --foreground: #23140b;
   --swamy-green: #0b2d20;
+  --swamy-emerald: #064531;
   --swamy-gold: #f4bd45;
+  --swamy-saffron: #d97706;
   --swamy-cream: #fff3dc;
+  --swamy-ivory: #fffdf7;
+  --swamy-surface: #ffffff;
+  --swamy-surface-muted: #fff3dc;
   --swamy-border: #e8d5ae;
+  --swamy-text-muted: #5c4632;
+}
+
+html.dark,
+html.swamy-dark {
+  --background: #071711;
+  --foreground: #f6efe0;
+  --swamy-green: #0b2d20;
+  --swamy-emerald: #0b3c2b;
+  --swamy-gold: #f4bd45;
+  --swamy-saffron: #f59e0b;
+  --swamy-cream: #0e261d;
+  --swamy-ivory: #0b2018;
+  --swamy-surface: #0e261d;
+  --swamy-surface-muted: #133126;
+  --swamy-border: #254e3c;
+  --swamy-text-muted: #c2d4ca;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans-body), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: var(--font-display), "Playfair Display", Georgia, serif;
+  --font-mono: var(--font-mono-code), "JetBrains Mono", monospace;
 }
 
 * {
@@ -23,15 +47,18 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 90px;
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 body {
   margin: 0;
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans-body), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 img {
@@ -48,7 +75,7 @@ a {
 }
 
 .swamy-serif {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-display), "Playfair Display", Georgia, "Times New Roman", serif;
 }
 
 /* Heritage hero: reveal more of the background image */
@@ -77,6 +104,10 @@ a {
   scrollbar-color: #c48a27 #f7e8c8;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+html.dark .swamy-category-row {
+  scrollbar-color: #d6a343 #102a20;
 }
 
 .swamy-category-row > a {
@@ -129,6 +160,162 @@ a {
   outline-offset: 3px;
 }
 
+/* Intentional Dark Mode styles for SWAMY FOODS Header */
+html.dark .sf-header {
+  background: #071711;
+  color: #f6efe0;
+}
+
+html.dark .sf-main {
+  border-bottom-color: rgba(244, 189, 69, 0.32);
+  background: linear-gradient(100deg, #092017, #0e2c20);
+}
+
+html.dark .sf-kicker {
+  color: #f4bd45;
+}
+
+html.dark .sf-brand-name {
+  color: #fff3dc;
+}
+
+html.dark .sf-subtitle {
+  color: #c8dbd0;
+}
+
+html.dark .sf-motto {
+  color: #ffd978;
+}
+
+html.dark .sf-search {
+  border-color: #2c5c48;
+  background: #0b231a;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .sf-search-icon {
+  color: #f4bd45;
+}
+
+html.dark .sf-search input {
+  color: #f6efe0;
+}
+
+html.dark .sf-search input::placeholder {
+  color: #93b0a1;
+}
+
+html.dark .sf-search button {
+  background: #f4bd45;
+  color: #0b241a;
+}
+
+html.dark .sf-search button:hover {
+  background: #ffd166;
+}
+
+html.dark .sf-login {
+  color: #fff3dc;
+}
+
+html.dark .sf-login-icon {
+  border-color: #f4bd45;
+  color: #fff3dc;
+  background: linear-gradient(145deg, #133528, #0b2219);
+}
+
+html.dark .sf-register-btn {
+  border-color: rgba(244, 189, 69, 0.7);
+  background: #102d22;
+  color: #fff3dc;
+}
+
+html.dark .sf-register-btn:hover {
+  background: #f4bd45;
+  color: #0b241a;
+}
+
+html.dark .sf-account-trigger {
+  border-color: rgba(244, 189, 69, 0.65);
+  background: linear-gradient(145deg, #123326, #0a2017);
+  color: #fff3dc;
+}
+
+html.dark .sf-account-name,
+html.dark .sf-account-chevron {
+  color: #fff3dc;
+}
+
+html.dark .sf-account-role-tag {
+  color: #f4bd45;
+}
+
+html.dark .sf-account-dropdown {
+  border-color: rgba(244, 189, 69, 0.45);
+  background: #0d251c;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .sf-account-dropdown-head {
+  border-bottom-color: #214637;
+}
+
+html.dark .sf-account-dropdown-head strong {
+  color: #fff3dc;
+}
+
+html.dark .sf-account-dropdown-head small {
+  color: #b4cabd;
+}
+
+html.dark .sf-dropdown-item {
+  color: #e9f2ed;
+}
+
+html.dark .sf-dropdown-item:hover {
+  background: #163a2c;
+}
+
+html.dark .sf-dropdown-divider {
+  background: #214637;
+}
+
+html.dark .sf-dropdown-logout {
+  color: #fda4af;
+}
+
+html.dark .sf-dropdown-logout:hover {
+  background: rgba(159, 18, 57, 0.25);
+}
+
+html.dark .sf-trust {
+  border-bottom-color: rgba(244, 189, 69, 0.28);
+  background: linear-gradient(100deg, #0b2118, #102d22, #0b2118);
+}
+
+html.dark .sf-trust-item {
+  border-right-color: rgba(244, 189, 69, 0.22);
+  border-bottom-color: rgba(244, 189, 69, 0.22);
+}
+
+html.dark .sf-trust-icon {
+  background: rgba(244, 189, 69, 0.16);
+}
+
+html.dark .sf-trust-copy strong {
+  color: #fff3dc;
+}
+
+html.dark .sf-trust-copy small {
+  color: #bad0c3;
+}
+
+html.dark .sf-menu {
+  border-color: rgba(244, 189, 69, 0.45);
+  background: #0e2a1f;
+  color: #fff3dc;
+}
+
 /* Responsive layout */
 @media (max-width: 640px) {
   html {
@@ -157,6 +344,165 @@ a {
   }
 }
 
+/* Signature Business Partner Login — Heritage Backdrop & Multi-Layer Food Motion */
+.sf-partner-backdrop {
+  background:
+    radial-gradient(circle at 16% 18%, rgba(244, 189, 69, 0.2) 0%, rgba(244, 189, 69, 0) 42%),
+    radial-gradient(circle at 84% 22%, rgba(217, 132, 34, 0.16) 0%, rgba(217, 132, 34, 0) 44%),
+    radial-gradient(circle at 50% 88%, rgba(164, 96, 28, 0.2) 0%, rgba(164, 96, 28, 0) 50%),
+    linear-gradient(138deg, #031911 0%, #062b1e 38%, #0a3b2a 68%, #102a1d 100%);
+}
+
+.sf-partner-jaali-pattern {
+  background-image:
+    radial-gradient(rgba(244, 189, 69, 0.16) 1px, transparent 1px),
+    radial-gradient(rgba(244, 189, 69, 0.09) 1px, transparent 1px);
+  background-size: 38px 38px;
+  background-position: 0 0, 19px 19px;
+}
+
+/* Layer 1: Smooth Top-to-Bottom Continuous Drift (GPU transform + opacity only) */
+@keyframes sf-food-fall-lane {
+  0% {
+    transform: translate3d(0, -16vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--sf-rest-opacity, 0.88);
+  }
+  50% {
+    transform: translate3d(10px, 45vh, 0);
+    opacity: var(--sf-rest-opacity, 0.88);
+  }
+  92% {
+    opacity: var(--sf-rest-opacity, 0.88);
+  }
+  100% {
+    transform: translate3d(-6px, 106vh, 0);
+    opacity: 0;
+  }
+}
+
+/* Layer 2: Smooth Bottom-to-Top Continuous Rise (GPU transform + opacity only) */
+@keyframes sf-food-rise-lane {
+  0% {
+    transform: translate3d(0, 106vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--sf-rest-opacity, 0.85);
+  }
+  50% {
+    transform: translate3d(-12px, 45vh, 0);
+    opacity: var(--sf-rest-opacity, 0.85);
+  }
+  92% {
+    opacity: var(--sf-rest-opacity, 0.85);
+  }
+  100% {
+    transform: translate3d(8px, -16vh, 0);
+    opacity: 0;
+  }
+}
+
+/* Layer 3: Gentle Sideways Floating Sway */
+@keyframes sf-food-float-sway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(14px, -12px, 0);
+  }
+  50% {
+    transform: translate3d(-8px, -20px, 0);
+  }
+  75% {
+    transform: translate3d(-16px, -6px, 0);
+  }
+}
+
+/* Layer 4: Subtle Natural Slow Rotation */
+@keyframes sf-food-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sf-food-spin-ccw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+/* Subtle Golden Ambient Light Particles */
+@keyframes sf-gold-glint {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.16;
+  }
+  50% {
+    transform: translate3d(6px, -16px, 0) scale(1.15);
+    opacity: 0.55;
+  }
+}
+
+.sf-food-fall {
+  will-change: transform, opacity;
+  animation: sf-food-fall-lane var(--sf-duration, 34s) linear infinite;
+  animation-delay: var(--sf-delay, 0s);
+}
+
+.sf-food-rise {
+  will-change: transform, opacity;
+  animation: sf-food-rise-lane var(--sf-duration, 36s) linear infinite;
+  animation-delay: var(--sf-delay, 0s);
+}
+
+.sf-food-sway {
+  will-change: transform;
+  animation: sf-food-float-sway var(--sf-duration, 18s) ease-in-out infinite;
+  animation-delay: var(--sf-delay, 0s);
+}
+
+.sf-food-spin-cw {
+  will-change: transform;
+  animation: sf-food-spin-cw var(--sf-spin-duration, 48s) linear infinite;
+}
+
+.sf-food-spin-ccw {
+  will-change: transform;
+  animation: sf-food-spin-ccw var(--sf-spin-duration, 54s) linear infinite;
+}
+
+.sf-gold-glint {
+  will-change: transform, opacity;
+  animation: sf-gold-glint var(--sf-duration, 9s) ease-in-out infinite;
+  animation-delay: var(--sf-delay, 0s);
+}
+
+/* Safe gentle entrance for Business Partner Login Card — ALWAYS opacity: 1 from first paint */
+@keyframes sf-partner-card-lift {
+  from {
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sf-partner-card-enter {
+  opacity: 1;
+  animation: sf-partner-card-lift 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -167,50 +513,20 @@ a {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
 
-/* Home page product cards: readable colors in Dark Mode only.
-   Light Mode keeps the original Tailwind colors unchanged. */
-html.swamy-dark .swamy-home article.group.flex.flex-col {
-  background-color: #18211c !important;
-  border-color: #53665a !important;
-  color: #f9fafb !important;
-}
+  .sf-food-fall,
+  .sf-food-rise,
+  .sf-food-sway,
+  .sf-food-spin-cw,
+  .sf-food-spin-ccw,
+  .sf-gold-glint,
+  .sf-partner-card-enter {
+    animation: none !important;
+    transform: none !important;
+  }
 
-html.swamy-dark .swamy-home article.group.flex.flex-col h2,
-html.swamy-dark .swamy-home article.group.flex.flex-col h2 a {
-  color: #fff7e6 !important;
-}
-
-html.swamy-dark .swamy-home article.group.flex.flex-col h2 a:hover {
-  color: #f4bd45 !important;
-}
-
-html.swamy-dark .swamy-home article.group.flex.flex-col p.whitespace-pre-line {
-  color: #e5e7eb !important;
-}
-
-html.swamy-dark .swamy-home article.group.flex.flex-col p.text-2xl {
-  color: #f4bd45 !important;
-}
-
-html.swamy-dark .swamy-home article.group.flex.flex-col button.mt-2,
-html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="text-emerald-800"] {
-  color: #6ee7b7 !important;
-}
-
-html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="border-emerald-800"] {
-  background-color: #10251c !important;
-  color: #a7f3d0 !important;
-  border-color: #34d399 !important;
-}
-
-html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="border-emerald-800"]:hover {
-  background-color: #173c2d !important;
-}
-
-html.swamy-dark .swamy-home article.group.flex.flex-col button[class*="border-emerald-800"]:disabled {
-  background-color: #303a34 !important;
-  color: #a1a1aa !important;
-  border-color: #52525b !important;
+  .sf-partner-food-static-anchor {
+    top: var(--sf-static-top, 18%) !important;
+    opacity: var(--sf-rest-opacity, 0.85) !important;
+  }
 }

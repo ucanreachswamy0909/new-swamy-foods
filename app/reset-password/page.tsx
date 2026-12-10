@@ -4,8 +4,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import LanguageSelector from "@/components/i18n/LanguageSelector";
 
 export default function ResetPasswordPage() {
+  const { dict } = useLanguage();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -42,9 +45,7 @@ export default function ResetPasswordPage() {
 
         if (errorDescription) {
           if (active) {
-            setMessage(
-              "ఈ reset link చెల్లదు లేదా గడువు ముగిసింది. Forgot Password ద్వారా కొత్త link పొందండి."
-            );
+            setMessage(dict.errors.invalidResetLink);
             setChecking(false);
           }
           return;
@@ -56,9 +57,7 @@ export default function ResetPasswordPage() {
 
           if (error || !data.session) {
             if (active) {
-              setMessage(
-                "Reset link ద్వారా session ఏర్పడలేదు. కొత్త password-reset link పొందండి."
-              );
+              setMessage(dict.errors.invalidResetLink);
               setChecking(false);
             }
             return;
@@ -91,15 +90,11 @@ export default function ResetPasswordPage() {
           return;
         }
 
-        setMessage(
-          "Reset session దొరకలేదు. Email‌లో వచ్చిన తాజా reset link‌ను మళ్లీ తెరవండి."
-        );
+        setMessage(dict.errors.invalidResetLink);
         setChecking(false);
       } catch {
         if (active) {
-          setMessage(
-            "Reset link‌ను తెరవడంలో సమస్య వచ్చింది. Forgot Password ద్వారా కొత్త link పొందండి."
-          );
+          setMessage(dict.errors.invalidResetLink);
           setChecking(false);
         }
       }
@@ -111,7 +106,7 @@ export default function ResetPasswordPage() {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [dict.errors.invalidResetLink]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -121,19 +116,17 @@ export default function ResetPasswordPage() {
     setMessage("");
 
     if (!recoveryReady) {
-      setMessage(
-        "Password reset session సిద్ధంగా లేదు. Email reset link‌ను మళ్లీ తెరవండి."
-      );
+      setMessage(dict.errors.invalidResetLink);
       return;
     }
 
     if (password.length < 8) {
-      setMessage("Password కనీసం 8 అక్షరాలు ఉండాలి.");
+      setMessage(dict.errors.passwordTooShort);
       return;
     }
 
     if (password !== confirmPassword) {
-      setMessage("రెండు password‌లు ఒకేలా లేవు.");
+      setMessage(dict.errors.passwordsDoNotMatch);
       return;
     }
 
@@ -145,9 +138,7 @@ export default function ResetPasswordPage() {
 
       if (sessionError || !sessionData.session) {
         setRecoveryReady(false);
-        setMessage(
-          "మీ reset session గడువు ముగిసింది. కొత్త reset link పొందండి."
-        );
+        setMessage(dict.errors.invalidResetLink);
         return;
       }
 
@@ -156,22 +147,16 @@ export default function ResetPasswordPage() {
       });
 
       if (error) {
-        setMessage(
-          `Password update కాలేదు: ${error.message}`
-        );
+        setMessage(error.message);
         return;
       }
 
       setSuccess(true);
       setPassword("");
       setConfirmPassword("");
-      setMessage(
-        "మీ password విజయవంతంగా మార్చబడింది. ఇప్పుడు మీ email మరియు కొత్త password‌తో login చేయండి."
-      );
+      setMessage(dict.auth.passwordUpdatedTitle);
     } catch {
-      setMessage(
-        "Password మార్చడంలో సమస్య వచ్చింది. మళ్లీ முயற்சி செய்யுங்கள்."
-      );
+      setMessage(dict.errors.generic);
     } finally {
       setBusy(false);
     }
@@ -185,17 +170,21 @@ export default function ResetPasswordPage() {
       <section className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-white/60 bg-white p-7 shadow-2xl sm:p-10">
         <div className="absolute left-0 top-0 h-1.5 w-full bg-gradient-to-r from-emerald-900 via-green-600 to-amber-400" />
 
+        <div className="mb-4 flex justify-end">
+          <LanguageSelector variant="compact" />
+        </div>
+
         <div className="text-center">
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-amber-700">
-            MADUGULA HALWA
+            {dict.common.brandSubName}
           </p>
 
           <h1 className="mt-3 text-3xl font-black tracking-tight text-emerald-950">
-            Create New Password
+            {dict.auth.resetHeading}
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-stone-600">
-            మీ Swamy Foods account కోసం కొత్త password సెట్ చేయండి.
+            {dict.auth.resetSubtitle}
           </p>
         </div>
 
@@ -204,7 +193,7 @@ export default function ResetPasswordPage() {
             className="mt-8 rounded-xl bg-stone-50 p-5 text-center text-sm text-stone-600"
             role="status"
           >
-            మీ reset link‌ను verify చేస్తున్నాం. దయచేసి వేచి ఉండండి…
+            {dict.auth.verifyingResetLink}
           </div>
         ) : success ? (
           <div className="mt-8">
@@ -212,7 +201,7 @@ export default function ResetPasswordPage() {
               role="status"
               className="rounded-xl border border-green-200 bg-green-50 p-5 text-sm leading-6 text-green-900"
             >
-              <p className="font-bold">Password Updated Successfully</p>
+              <p className="font-bold">{dict.auth.passwordUpdatedTitle}</p>
               <p className="mt-2">{message}</p>
             </div>
 
@@ -220,13 +209,13 @@ export default function ResetPasswordPage() {
               href="/login"
               className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-xl bg-emerald-900 px-5 py-3 font-bold text-white transition hover:bg-emerald-800"
             >
-              Go to Login
+              {dict.auth.goToLogin}
             </Link>
           </div>
         ) : recoveryReady ? (
           <form onSubmit={submit} className="mt-8 space-y-5">
             <label className="block text-sm font-semibold text-stone-700">
-              New Password
+              {dict.auth.newPasswordLabel}
 
               <div className="mt-2 flex overflow-hidden rounded-xl border border-stone-300 focus-within:border-emerald-700 focus-within:ring-2 focus-within:ring-emerald-100">
                 <input
@@ -236,7 +225,7 @@ export default function ResetPasswordPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter new password (8+ characters)"
+                  placeholder={dict.auth.newPasswordPlaceholder}
                   className="min-w-0 flex-1 px-4 py-3.5 outline-none"
                 />
 
@@ -244,15 +233,15 @@ export default function ResetPasswordPage() {
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   className="px-4 text-sm font-bold text-emerald-800"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? dict.auth.hidePassword : dict.auth.showPassword}
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? dict.auth.hidePassword : dict.auth.showPassword}
                 </button>
               </div>
             </label>
 
             <label className="block text-sm font-semibold text-stone-700">
-              Confirm New Password
+              {dict.auth.confirmPasswordLabel}
 
               <input
                 required
@@ -261,7 +250,7 @@ export default function ResetPasswordPage() {
                 type={showPassword ? "text" : "password"}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
+                placeholder={dict.auth.confirmPasswordPlaceholder}
                 className="mt-2 min-h-[52px] w-full rounded-xl border border-stone-300 px-4 py-3.5 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
               />
             </label>
@@ -271,7 +260,7 @@ export default function ResetPasswordPage() {
               disabled={busy}
               className="flex min-h-[52px] w-full items-center justify-center rounded-xl bg-emerald-900 px-5 py-3 font-bold text-white shadow-lg transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {busy ? "Updating Password…" : "Save New Password"}
+              {busy ? dict.auth.updatingPassword : dict.auth.saveNewPassword}
             </button>
 
             {message && (
@@ -289,15 +278,14 @@ export default function ResetPasswordPage() {
               role="alert"
               className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-900"
             >
-              {message ||
-                "ఈ reset link‌ను ఉపయోగించలేము. కొత్త link పొందండి."}
+              {message || dict.errors.invalidResetLink}
             </div>
 
             <Link
               href="/forgot-password"
               className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-xl bg-emerald-900 px-5 py-3 font-bold text-white hover:bg-emerald-800"
             >
-              Request New Reset Link
+              {dict.auth.requestNewResetLink}
             </Link>
           </div>
         )}
@@ -307,7 +295,7 @@ export default function ResetPasswordPage() {
             href="/login"
             className="text-sm font-semibold text-emerald-800 underline underline-offset-4"
           >
-            Back to Login
+            {dict.auth.goToLogin}
           </Link>
         </div>
       </section>

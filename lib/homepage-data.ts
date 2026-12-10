@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export type HomepageReview = {
   id: string;
@@ -11,6 +11,10 @@ export type HomepageReview = {
 
 /** Fetch only reviews explicitly approved for public display. */
 export async function getHomepageReviews(): Promise<HomepageReview[]> {
+  if (!isSupabaseConfigured) {
+    return [];
+  }
+
   try {
     const { data, error } = await supabase
       .from("sf_product_reviews")
