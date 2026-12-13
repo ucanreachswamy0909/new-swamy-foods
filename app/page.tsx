@@ -72,7 +72,17 @@ export default async function Home() {
     { includeHidden: false }
   );
 
+  const siteStructuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", "@id": "https://www.swamyfoods.co.in/#organization", name: "SWAMY FOODS", url: "https://www.swamyfoods.co.in/", description: "SWAMY FOODS – Madugula Halwa and traditional Andhra sweets." },
+      { "@type": "WebSite", "@id": "https://www.swamyfoods.co.in/#website", name: "SWAMY FOODS", url: "https://www.swamyfoods.co.in/", publisher: { "@id": "https://www.swamyfoods.co.in/#organization" }, inLanguage: ["en-IN", "te-IN", "hi-IN"] }
+    ]
+  };
+
   return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteStructuredData).replace(/</g, "\\u003c") }} />
     <HomeClient
       visibleProducts={visibleProducts}
       categories={categories}
@@ -83,5 +93,6 @@ export default async function Home() {
       productRatings={enhancedReviews.productRatings}
       featureFlags={featureFlags}
     />
+    </>
   );
 }
