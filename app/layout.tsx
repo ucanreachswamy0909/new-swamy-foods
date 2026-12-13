@@ -51,9 +51,19 @@ export async function generateMetadata(): Promise<Metadata> {
   );
   const dict = getDictionary(initialLocale);
 
+  const rawSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.swamyfoods.co.in").trim();
+  let metadataBase: URL;
+  try { metadataBase = new URL(rawSiteUrl.includes("://") ? rawSiteUrl : `https://${rawSiteUrl}`); }
+  catch { metadataBase = new URL("https://www.swamyfoods.co.in"); }
+
   return {
-    title: dict.meta.siteTitle,
+    metadataBase,
+    title: { default: dict.meta.siteTitle, template: "%s | SWAMY FOODS" },
     description: dict.meta.siteDescription,
+    keywords: ["Madugula Halwa", "Madugula Foods", "Madugula Sweets", "Andhra traditional sweets", "SWAMY FOODS"],
+    alternates: { canonical: "/" },
+    openGraph: { type: "website", siteName: "MADUGULA HALWA – SWAMY FOODS", title: dict.meta.siteTitle, description: dict.meta.siteDescription, url: metadataBase.origin, locale: initialLocale === "te" ? "te_IN" : initialLocale === "hi" ? "hi_IN" : "en_IN" },
+    twitter: { card: "summary_large_image", title: dict.meta.siteTitle, description: dict.meta.siteDescription },
     manifest: "/manifest.webmanifest",
     appleWebApp: {
       capable: true,
